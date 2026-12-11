@@ -91,11 +91,9 @@
         <form id="account-form" autocomplete="on">
           <div class="field-group" id="username-group">
             <label for="username">Nombre de usuario</label>
-            <input id="username" name="username" type="text" placeholder="TuNombre" minlength="3" maxlength="20" pattern="[A-Za-z0-9_]{3,20}" autocomplete="username">
+            <input id="username" name="username" type="text" placeholder="TuNombre" minlength="3" maxlength="20" pattern="[A-Za-z0-9_]{3,20}" autocomplete="username" required>
             <p class="field-hint">3–20 caracteres: letras, números y guion bajo.</p>
           </div>
-          <label for="email">Correo electrónico</label>
-          <input id="email" name="email" type="email" placeholder="tu@correo.com" autocomplete="email" required>
           <label for="password">Contraseña</label>
           <input id="password" name="password" type="password" placeholder="Mínimo 8 caracteres" minlength="8" maxlength="128" autocomplete="current-password" required>
           <div class="form-message" id="form-message" role="status" aria-live="polite"></div>

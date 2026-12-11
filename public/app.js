@@ -8,12 +8,16 @@ const welcomeState = document.querySelector('#welcome-state');
 const welcomeName = document.querySelector('#welcome-name');
 const passwordInput = document.querySelector('#password');
 const usernameInput = document.querySelector('#username');
-const usernameGroup = document.querySelector('#username-group');
 const setupNotice = document.querySelector('#setup-notice');
 const config = window.APP_CONFIG;
+const authEmailDomain = 'robuxreunidos.invalid';
 
 let mode = 'login';
 let supabase;
+
+function getAuthEmail(username) {
+  return `${username.trim().toLowerCase()}@${authEmailDomain}`;
+}
 
 function showMessage(text, success = false) {
   message.textContent = text;
@@ -27,9 +31,7 @@ function setMode(nextMode) {
     tab.classList.toggle('is-active', active);
     tab.setAttribute('aria-selected', String(active));
   });
-  usernameGroup.hidden = mode === 'login';
-  usernameInput.disabled = mode === 'login';
-  usernameInput.required = mode === 'register';
+  usernameInput.required = true;
   submitButton.firstElementChild.textContent = mode === 'login' ? 'Entrar a la comunidad' : 'Crear mi cuenta';
   passwordInput.autocomplete = mode === 'login' ? 'current-password' : 'new-password';
   showMessage('');
@@ -62,14 +64,14 @@ form.addEventListener('submit', async (event) => {
   submitButton.firstElementChild.textContent = mode === 'login' ? 'Entrando...' : 'Creando cuenta...';
 
   const formData = new FormData(form);
-  const email = String(formData.get('email')).trim();
+  const username = String(formData.get('username')).trim();
+  const email = getAuthEmail(username);
   const password = String(formData.get('password'));
 
   try {
     if (!supabase) throw new Error('Falta configurar Supabase. Sigue los pasos de README.md y vuelve a publicar la página.');
 
     if (mode === 'register') {
-      const username = String(formData.get('username')).trim();
       const { data: available, error: availabilityError } = await supabase.rpc('is_username_available', {
         requested_username: username
       });
@@ -93,7 +95,7 @@ form.addEventListener('submit', async (event) => {
       } else {
         form.reset();
         setMode('login');
-        showMessage('Cuenta creada. Revisa tu correo para confirmarla y luego inicia sesión.', true);
+        showMessage('La cuenta se creó, pero Supabase aún pide confirmar un correo. El administrador debe desactivar esa opción para permitir el acceso solo con nombre y contraseña.');
       }
       return;
     }
