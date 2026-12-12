@@ -69,8 +69,9 @@
           <label for="request-message">Nota para el administrador <span class="optional">(opcional)</span></label>
           <textarea id="request-message" name="message" rows="3" maxlength="500" placeholder="¿A qué evento asististe?"></textarea>
           <label for="evidence-file">Captura del evento</label>
-          <input id="evidence-file" name="evidence" type="file" accept="image/jpeg,image/png,image/webp" required>
-          <p class="field-hint">Imagen JPG, PNG o WebP; máximo 5 MB. Solo el administrador podrá verla.</p>
+          <input id="evidence-file" name="evidence" type="file" accept="image/*" required>
+          <p class="field-hint">Puedes elegir una foto o abrir la cámara. Las fotos grandes se optimizan antes de subirlas; máximo 40 MB originales.</p>
+          <p class="field-hint evidence-file-status" id="evidence-file-status" role="status" aria-live="polite">JPG, PNG y WebP; la imagen solo la verá el administrador.</p>
           <p class="form-message" id="request-message-status" role="status" aria-live="polite"></p>
           <button class="button button-lime" id="send-request-button" type="submit">Enviar solicitud</button>
         </form>

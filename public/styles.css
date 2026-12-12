@@ -223,7 +223,8 @@ h1 { margin: 25px 0 18px; font-size: clamp(58px, 6.3vw, 88px); line-height: .96;
   box-shadow: 0 0 0 2px #20231d18;
 }
 .stack-form input[readonly] { background: #eeede5; color: #55594f; font-family: var(--mono); }
-.stack-form input[type="file"] { min-height: auto; padding: 9px; font-size: 11px; }
+.stack-form input[type="file"] { min-height: 52px; padding: 9px; font-size: 12px; touch-action: manipulation; }
+.evidence-file-status { overflow-wrap: anywhere; }
 .auth-form .submit-button { margin-top: 10px; }
 .auth-form .form-legal { margin-bottom: 0; }
 .auth-form .form-message { min-height: 0; }

@@ -3,6 +3,8 @@ import { createClient } from 'https://esm.sh/@supabase/supabase-js@2';
 const config = window.APP_CONFIG;
 const evidenceBucket = 'robux-event-proofs';
 const maxEvidenceSize = 5 * 1024 * 1024;
+const maxEvidenceSourceSize = 40 * 1024 * 1024;
+const maxEvidenceDimension = 1920;
 const dashboardDescription = document.querySelector('#dashboard-description');
 const allowedEvidenceTypes = new Map([
   ['image/jpeg', 'jpg'],
@@ -20,6 +22,8 @@ const requestPanel = document.querySelector('#request-panel');
 const requestForm = document.querySelector('#request-form');
 const sendRequestButton = document.querySelector('#send-request-button');
 const requestMessageStatus = document.querySelector('#request-message-status');
+const evidenceFileInput = document.querySelector('#evidence-file');
+const evidenceFileStatus = document.querySelector('#evidence-file-status');
 const memberRequestsPanel = document.querySelector('#member-requests-panel');
 const memberRequestsMessage = document.querySelector('#member-requests-message');
 const memberRequestsList = document.querySelector('#member-requests-list');
@@ -64,6 +68,94 @@ function createTextElement(tagName, className, text) {
   if (className) element.className = className;
   element.textContent = text;
   return element;
+}
+
+function loadEvidenceImage(file) {
+  const objectUrl = URL.createObjectURL(file);
+  const image = new Image();
+  return new Promise((resolve, reject) => {
+    image.onload = () => resolve({
+      image,
+      release: () => URL.revokeObjectURL(objectUrl)
+    });
+    image.onerror = () => {
+      URL.revokeObjectURL(objectUrl);
+      reject(new Error('El teléfono no pudo abrir esta imagen. Guarda o comparte la foto como JPG y vuelve a elegirla.'));
+    };
+    image.src = objectUrl;
+  });
+}
+
+function canvasToJpeg(canvas, quality) {
+  return new Promise((resolve, reject) => {
+    canvas.toBlob((blob) => {
+      if (!blob) {
+        reject(new Error('No se pudo preparar la foto. Prueba con otra imagen.'));
+        return;
+      }
+      resolve(blob);
+    }, 'image/jpeg', quality);
+  });
+}
+
+async function prepareEvidence(file) {
+  if (!file || file.size === 0) {
+    throw new Error('El archivo está vacío. Elige otra foto.');
+  }
+  if (file.size > maxEvidenceSourceSize) {
+    throw new Error('La foto original supera 40 MB. Elige una foto más pequeña.');
+  }
+
+  const extension = allowedEvidenceTypes.get((file.type || '').toLowerCase());
+  if (extension && file.size <= maxEvidenceSize) {
+    return { file, extension, contentType: file.type };
+  }
+
+  const { image, release } = await loadEvidenceImage(file);
+  try {
+    if (!image.naturalWidth || !image.naturalHeight) {
+      throw new Error('No se pudo leer la foto. Guarda o comparte la imagen como JPG y vuelve a elegirla.');
+    }
+    const scale = Math.min(
+      1,
+      maxEvidenceDimension / image.naturalWidth,
+      maxEvidenceDimension / image.naturalHeight
+    );
+    const canvas = document.createElement('canvas');
+    const context = canvas.getContext('2d');
+    if (!context || typeof canvas.toBlob !== 'function') {
+      throw new Error('Este navegador no puede optimizar la foto. Prueba con Chrome actualizado.');
+    }
+
+    for (const reduction of [1, 0.85, 0.7, 0.55]) {
+      canvas.width = Math.max(1, Math.round(image.naturalWidth * scale * reduction));
+      canvas.height = Math.max(1, Math.round(image.naturalHeight * scale * reduction));
+      context.fillStyle = '#fff';
+      context.fillRect(0, 0, canvas.width, canvas.height);
+      context.drawImage(image, 0, 0, canvas.width, canvas.height);
+
+      for (const quality of [0.82, 0.72, 0.62]) {
+        const compressedFile = await canvasToJpeg(canvas, quality);
+        if (compressedFile.size <= maxEvidenceSize) {
+          return {
+            file: compressedFile,
+            extension: 'jpg',
+            contentType: 'image/jpeg'
+          };
+        }
+      }
+    }
+    throw new Error('No se pudo reducir la foto a 5 MB. Elige una imagen más pequeña.');
+  } finally {
+    release();
+  }
+}
+
+function createEvidenceId() {
+  if (typeof crypto.randomUUID === 'function') return crypto.randomUUID();
+  return [...crypto.getRandomValues(new Uint8Array(16))]
+    .map((byte) => byte.toString(16).padStart(2, '0'))
+    .join('');
 }
 
 function validateGameUrl(value) {
@@ -320,6 +412,19 @@ profileForm.addEventListener('submit', async (event) => {
   }
 });
 
+evidenceFileInput.addEventListener('change', () => {
+  const file = evidenceFileInput.files[0];
+  if (!file) {
+    evidenceFileStatus.textContent = 'JPG, PNG y WebP; la imagen solo la verá el administrador.';
+    return;
+  }
+  const sizeInMegabytes = (file.size / (1024 * 1024)).toFixed(1);
+  const optimizationNotice = file.size > maxEvidenceSize
+    ? ' Se optimizará antes de subirla.'
+    : '';
+  evidenceFileStatus.textContent = `${file.name} (${sizeInMegabytes} MB) seleccionada.${optimizationNotice}`;
+});
+
 requestForm.addEventListener('submit', async (event) => {
   event.preventDefault();
   showMessage(requestMessageStatus, '');
@@ -334,29 +439,26 @@ requestForm.addEventListener('submit', async (event) => {
 
   const amount = Number(document.querySelector('#request-amount').value);
   const message = document.querySelector('#request-message').value.trim();
-  const file = document.querySelector('#evidence-file').files[0];
+  const file = evidenceFileInput.files[0];
   if (!Number.isSafeInteger(amount) || amount < 1) {
     showMessage(requestMessageStatus, 'Escribe una cantidad válida de Robux.');
     return;
   }
-  if (!file || !allowedEvidenceTypes.has(file.type)) {
-    showMessage(requestMessageStatus, 'Adjunta una captura JPG, PNG o WebP.');
-    return;
-  }
-  if (file.size > maxEvidenceSize) {
-    showMessage(requestMessageStatus, 'La captura debe pesar 5 MB o menos.');
+  if (!file) {
+    showMessage(requestMessageStatus, 'Elige una foto desde tu teléfono o abre la cámara.');
     return;
   }
 
   sendRequestButton.disabled = true;
   sendRequestButton.textContent = 'Enviando...';
-  showMessage(requestMessageStatus, 'Subiendo la captura y enviando tu solicitud...');
+  showMessage(requestMessageStatus, 'Preparando la foto para enviarla...');
   try {
-    const extension = allowedEvidenceTypes.get(file.type);
-    const evidencePath = `${sessionUser.id}/${crypto.randomUUID()}.${extension}`;
+    const evidence = await prepareEvidence(file);
+    showMessage(requestMessageStatus, 'Subiendo la foto y enviando tu solicitud...');
+    const evidencePath = `${sessionUser.id}/${createEvidenceId()}.${evidence.extension}`;
     const { error: uploadError } = await supabase.storage
       .from(evidenceBucket)
-      .upload(evidencePath, file, { contentType: file.type, upsert: false });
+      .upload(evidencePath, evidence.file, { contentType: evidence.contentType, upsert: false });
     if (uploadError) throw uploadError;
 
     const { error: requestError } = await supabase
@@ -370,6 +472,7 @@ requestForm.addEventListener('submit', async (event) => {
     if (requestError) throw requestError;
 
     requestForm.reset();
+    evidenceFileStatus.textContent = 'JPG, PNG y WebP; la imagen solo la verá el administrador.';
     showMessage(
       requestMessageStatus,
       'Solicitud enviada y registrada. Puedes revisar su estado en "Mis solicitudes"; si está pendiente, no hace falta volver a enviarla.',
@@ -388,7 +491,7 @@ requestForm.addEventListener('submit', async (event) => {
   } catch (error) {
     showMessage(
       requestMessageStatus,
-      `No se pudo confirmar el resultado del envío. Revisa "Mis solicitudes"; si aparece ahí, no vuelvas a enviarla. ${error.message || ''}`
+      `${error.message || 'No se pudo enviar la solicitud.'} Revisa "Mis solicitudes" antes de volver a intentarlo.`
     );
     try {
       await renderMemberRequests();
