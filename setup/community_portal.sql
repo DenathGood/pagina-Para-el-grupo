@@ -24,21 +24,17 @@ begin
       check (roblox_username is null or roblox_username ~ '^[A-Za-z0-9_]{3,20}$');
   end if;
 
-  if not exists (
-    select 1
-    from pg_constraint
-    where conrelid = 'public.profiles'::regclass
-      and conname = 'profiles_donation_game_url_format'
-  ) then
-    alter table public.profiles
-      add constraint profiles_donation_game_url_format
-      check (
-        donation_game_url is null
-        or donation_game_url ~ '^https://(www\.)?roblox\.com/games/[0-9]+(/[^[:space:]]*)?$'
-      );
-  end if;
 end;
 $$;
+
+alter table public.profiles
+  drop constraint if exists profiles_donation_game_url_format;
+alter table public.profiles
+  add constraint profiles_donation_game_url_format
+  check (
+    donation_game_url is null
+    or donation_game_url ~* '^https://(www\.)?roblox\.com/[^[:space:]]+$'
+  );
 
 create or replace function public.is_portal_admin()
 returns boolean

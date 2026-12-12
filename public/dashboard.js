@@ -57,8 +57,7 @@ function validateGameUrl(value) {
     return false;
   }
   return url.protocol === 'https:'
-    && ['roblox.com', 'www.roblox.com'].includes(url.hostname)
-    && /^\/games\/\d+(\/|$)/.test(url.pathname);
+    && ['roblox.com', 'www.roblox.com'].includes(url.hostname);
 }
 
 async function createEvidenceLink(path) {
@@ -208,7 +207,7 @@ profileForm.addEventListener('submit', async (event) => {
     return;
   }
   if (!validateGameUrl(donationGameUrl)) {
-    showMessage(profileMessage, 'Usa un enlace HTTPS de una página de juego de roblox.com/games/.');
+    showMessage(profileMessage, 'Pega un enlace HTTPS de Roblox.');
     return;
   }
 
