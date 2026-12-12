@@ -12,6 +12,10 @@ Página estática para publicar en GitHub Pages. El inicio de sesión usa Supaba
 6. En **Authentication → URL Configuration**, agrega la URL de GitHub Pages a **Site URL** y **Redirect URLs**.
 7. En **Settings → Pages**, selecciona **GitHub Actions**. El flujo publica `public` al subir cambios a `main`.
 
+### Seguimiento de solicitudes
+
+Para que los miembros vean si sus solicitudes estan pendientes, aprobadas o rechazadas, vuelve a ejecutar `setup/community_portal.sql` en SQL Editor de Supabase despues de publicar los cambios. La politica agregada permite que cada miembro lea solo sus propias solicitudes; las de otros miembros siguen siendo privadas.
+
 ### Cuenta de administrador
 
 Registra primero la cuenta del sitio con el nombre `ADMIN`. En **SQL Editor**, consulta su ID, verifica que sea tu cuenta y promuévela usando ese ID:

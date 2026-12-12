@@ -77,6 +77,19 @@
       </section>
     </div>
 
+    <section class="panel list-panel member-requests-panel" id="member-requests-panel" aria-labelledby="member-requests-title" hidden>
+      <div class="panel-heading">
+        <div>
+          <p class="eyebrow">SEGUIMIENTO</p>
+          <h2 id="member-requests-title">Mis solicitudes</h2>
+        </div>
+        <button class="button button-outline" id="refresh-member-requests-button" type="button">Actualizar estado</button>
+      </div>
+      <p class="form-message" id="member-requests-message" role="status" aria-live="polite"></p>
+      <p class="member-requests-hint">Tus envíos aparecen aquí. Si una solicitud está pendiente, ya la recibimos: no hace falta volver a enviarla.</p>
+      <div class="request-list" id="member-requests-list"></div>
+    </section>
+
     <section class="panel list-panel" id="admin-panel" aria-labelledby="admin-title" hidden>
       <div class="panel-heading">
         <div>

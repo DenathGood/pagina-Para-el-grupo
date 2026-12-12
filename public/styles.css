@@ -272,6 +272,10 @@ h1 { margin: 25px 0 18px; font-size: clamp(58px, 6.3vw, 88px); line-height: .96;
 .admin-status-label { grid-column: 2; grid-row: 1; }
 .admin-filters select { grid-column: 2; grid-row: 2; }
 .admin-result-count { margin: 13px 0 9px; color: var(--muted); font: 10px var(--mono); }
+.member-requests-hint, .member-request-status-message { color: #686b62; font-size: 11px; line-height: 1.6; }
+.member-requests-hint { margin: -4px 0 16px; }
+.member-request-status-message { margin: 12px 0 0; padding: 10px 12px; background: #eeede5; }
+.member-request-card .status-badge { font-size: 9px; }
 .request-list { display: grid; gap: 12px; }
 .request-card { position: relative; padding: 16px; border: 1px solid var(--line); background: #fbfaf5; }
 .request-card h3 { margin: 0 110px 6px 0; font-size: 15px; }

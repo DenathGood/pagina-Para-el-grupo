@@ -102,12 +102,19 @@ grant update (status, admin_note, reviewed_at, reviewed_by)
   on public.robux_requests to authenticated;
 
 drop policy if exists "Members and admins can read requests" on public.robux_requests;
+drop policy if exists "Members can read their own requests" on public.robux_requests;
 drop policy if exists "Admins can read all requests" on public.robux_requests;
 create policy "Admins can read all requests"
   on public.robux_requests
   for select
   to authenticated
   using ((select public.is_portal_admin()));
+
+create policy "Members can read their own requests"
+  on public.robux_requests
+  for select
+  to authenticated
+  using (profile_id = (select auth.uid()));
 
 drop policy if exists "Members can submit their own requests" on public.robux_requests;
 create policy "Members can submit their own requests"

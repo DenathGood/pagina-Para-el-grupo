@@ -20,6 +20,10 @@ const requestPanel = document.querySelector('#request-panel');
 const requestForm = document.querySelector('#request-form');
 const sendRequestButton = document.querySelector('#send-request-button');
 const requestMessageStatus = document.querySelector('#request-message-status');
+const memberRequestsPanel = document.querySelector('#member-requests-panel');
+const memberRequestsMessage = document.querySelector('#member-requests-message');
+const memberRequestsList = document.querySelector('#member-requests-list');
+const refreshMemberRequestsButton = document.querySelector('#refresh-member-requests-button');
 const adminPanel = document.querySelector('#admin-panel');
 const adminMessage = document.querySelector('#admin-message');
 const adminRequestsList = document.querySelector('#admin-requests-list');
@@ -38,6 +42,7 @@ let memberProfile;
 let adminRequests = [];
 let adminProfilesById = new Map();
 let adminRenderId = 0;
+let memberRequestRenderId = 0;
 
 saveProfileButton.disabled = true;
 sendRequestButton.disabled = true;
@@ -92,6 +97,54 @@ function statusLabel(status) {
   if (status === 'approved') return 'Aprobada';
   if (status === 'rejected') return 'Rechazada';
   return 'Pendiente';
+}
+
+async function renderMemberRequests() {
+  const renderId = ++memberRequestRenderId;
+  const { data: requests, error } = await supabase
+    .from('robux_requests')
+    .select('id, amount, message, status, admin_note, created_at, reviewed_at')
+    .eq('profile_id', sessionUser.id)
+    .order('created_at', { ascending: false });
+  if (error) throw error;
+  if (renderId !== memberRequestRenderId) return;
+
+  if (!requests.length) {
+    memberRequestsList.replaceChildren(
+      createTextElement('p', 'empty-state', 'Todavía no has enviado solicitudes. Cuando envíes una, podrás seguir su estado aquí.')
+    );
+    showMessage(memberRequestsMessage, '');
+    return;
+  }
+
+  const cards = requests.map((request) => {
+    const card = document.createElement('article');
+    card.className = 'request-card member-request-card';
+    card.append(
+      createTextElement('h3', '', `Solicitud de ${request.amount} Robux`),
+      createTextElement('span', `status-badge status-${request.status}`, statusLabel(request.status)),
+      createTextElement('p', 'request-date', `Enviada: ${formatDate(request.created_at)}`)
+    );
+    if (request.reviewed_at) {
+      card.append(createTextElement('p', 'request-date', `Revisada: ${formatDate(request.reviewed_at)}`));
+    }
+    if (request.message) {
+      card.append(createTextElement('p', 'request-note', `Tu nota: ${request.message}`));
+    }
+    if (request.admin_note) {
+      card.append(createTextElement('p', 'admin-note', `Respuesta del administrador: ${request.admin_note}`));
+    }
+
+    const statusMessage = request.status === 'pending'
+      ? 'Ya recibimos tu solicitud y está pendiente de revisión. No necesitas enviarla otra vez.'
+      : request.status === 'approved'
+        ? 'Tu solicitud fue aprobada. Consulta con el administrador la entrega de Robux.'
+        : 'Tu solicitud fue rechazada. Revisa la respuesta del administrador para más información.';
+    card.append(createTextElement('p', 'member-request-status-message', statusMessage));
+    return card;
+  });
+  memberRequestsList.replaceChildren(...cards);
+  showMessage(memberRequestsMessage, '');
 }
 
 function normalizeSearchText(value) {
@@ -227,6 +280,7 @@ async function loadProfile() {
   document.querySelector('#donation-game-url').value = data.donation_game_url || '';
   adminPanel.hidden = !data.is_admin;
   requestPanel.hidden = data.is_admin;
+  memberRequestsPanel.hidden = data.is_admin;
   saveProfileButton.disabled = false;
   sendRequestButton.disabled = data.is_admin;
 }
@@ -295,6 +349,8 @@ requestForm.addEventListener('submit', async (event) => {
   }
 
   sendRequestButton.disabled = true;
+  sendRequestButton.textContent = 'Enviando...';
+  showMessage(requestMessageStatus, 'Subiendo la captura y enviando tu solicitud...');
   try {
     const extension = allowedEvidenceTypes.get(file.type);
     const evidencePath = `${sessionUser.id}/${crypto.randomUUID()}.${extension}`;
@@ -314,11 +370,38 @@ requestForm.addEventListener('submit', async (event) => {
     if (requestError) throw requestError;
 
     requestForm.reset();
-    showMessage(requestMessageStatus, 'Solicitud enviada. Solo el administrador puede verla.', true);
+    showMessage(
+      requestMessageStatus,
+      'Solicitud enviada y registrada. Puedes revisar su estado en "Mis solicitudes"; si está pendiente, no hace falta volver a enviarla.',
+      true
+    );
+    try {
+      await renderMemberRequests();
+    } catch (error) {
+      showMessage(memberRequestsMessage, error.message || 'No se pudo actualizar el historial.');
+      showMessage(
+        requestMessageStatus,
+        'La solicitud se envió correctamente, pero no se pudo actualizar el historial. Pulsa "Actualizar estado" en Mis solicitudes.',
+        true
+      );
+    }
   } catch (error) {
-    showMessage(requestMessageStatus, error.message || 'No se pudo enviar la solicitud.');
+    showMessage(
+      requestMessageStatus,
+      `No se pudo confirmar el resultado del envío. Revisa "Mis solicitudes"; si aparece ahí, no vuelvas a enviarla. ${error.message || ''}`
+    );
+    try {
+      await renderMemberRequests();
+    } catch (historyError) {
+      showMessage(memberRequestsMessage, historyError.message || 'No se pudo comprobar el historial.');
+      showMessage(
+        requestMessageStatus,
+        'No se pudo confirmar el envío ni consultar el historial. Pulsa "Actualizar estado" en Mis solicitudes antes de volver a intentarlo.'
+      );
+    }
   } finally {
     sendRequestButton.disabled = false;
+    sendRequestButton.textContent = 'Enviar solicitud';
   }
 });
 
@@ -389,6 +472,18 @@ document.querySelector('#refresh-admin-button').addEventListener('click', async 
   }
 });
 
+refreshMemberRequestsButton.addEventListener('click', async () => {
+  refreshMemberRequestsButton.disabled = true;
+  showMessage(memberRequestsMessage, 'Consultando el estado de tus solicitudes...');
+  try {
+    await renderMemberRequests();
+  } catch (error) {
+    showMessage(memberRequestsMessage, error.message || 'No se pudo actualizar el historial.');
+  } finally {
+    refreshMemberRequestsButton.disabled = false;
+  }
+});
+
 logoutButton.addEventListener('click', async () => {
   logoutButton.disabled = true;
   const { error } = await supabase.auth.signOut();
@@ -416,7 +511,15 @@ async function initializeDashboard() {
   sessionUser = data.session.user;
 
   await loadProfile();
-  if (memberProfile.is_admin) await renderAdminRequests();
+  if (memberProfile.is_admin) {
+    await renderAdminRequests();
+  } else {
+    try {
+      await renderMemberRequests();
+    } catch (error) {
+      showMessage(memberRequestsMessage, error.message || 'No se pudo cargar tu historial.');
+    }
+  }
 }
 
 initializeDashboard().catch((error) => {
