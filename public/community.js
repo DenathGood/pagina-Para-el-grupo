@@ -29,6 +29,7 @@ let supabase;
 let sessionUser;
 let memberProfile;
 let feedPostsById = new Map();
+let feedCommentsById = new Map();
 let feedRenderId = 0;
 let feedOffset = 0;
 
@@ -137,6 +138,7 @@ async function renderFeed({ append = false, preserveLoaded = false } = {}) {
 
   if (!posts.length && !append) {
     feedPostsById = new Map();
+    feedCommentsById = new Map();
     feedOffset = 0;
     loadMorePostsButton.hidden = true;
     communityPosts.replaceChildren(
@@ -155,7 +157,8 @@ async function renderFeed({ append = false, preserveLoaded = false } = {}) {
   const postIds = posts.map((post) => post.id);
   const [
     { data: profiles, error: profilesError },
-    { data: likes, error: likesError }
+    { data: likes, error: likesError },
+    { data: comments, error: commentsError }
   ] = await Promise.all([
     supabase
       .from('community_profiles')
@@ -164,14 +167,31 @@ async function renderFeed({ append = false, preserveLoaded = false } = {}) {
     supabase
       .from('community_post_likes')
       .select('post_id, profile_id')
+      .in('post_id', postIds),
+    supabase
+      .from('community_post_comments')
+      .select('id, post_id, profile_id, content, created_at')
       .in('post_id', postIds)
+      .order('created_at', { ascending: true })
   ]);
   if (profilesError) throw profilesError;
   if (likesError) throw likesError;
+  if (commentsError) throw commentsError;
 
-  const profilesById = new Map(profiles.map((profile) => [profile.id, profile]));
+  const commentProfileIds = [...new Set(comments.map((comment) => comment.profile_id))];
+  const { data: commentProfiles, error: commentProfilesError } = commentProfileIds.length
+    ? await supabase
+      .from('community_profiles')
+      .select('id, username, avatar_path')
+      .in('id', commentProfileIds)
+    : { data: [], error: null };
+  if (commentProfilesError) throw commentProfilesError;
+
+  const profilesById = new Map(
+    [...profiles, ...commentProfiles].map((profile) => [profile.id, profile])
+  );
   const mediaUrls = await createMediaUrls([
-    ...profiles.map((profile) => profile.avatar_path),
+    ...[...profiles, ...commentProfiles].map((profile) => profile.avatar_path),
     ...posts.map((post) => post.image_path)
   ]);
   const likesByPostId = new Map();
@@ -180,6 +200,13 @@ async function renderFeed({ append = false, preserveLoaded = false } = {}) {
     postLikes.push(like.profile_id);
     likesByPostId.set(like.post_id, postLikes);
   }
+  const commentsByPostId = new Map();
+  for (const comment of comments) {
+    const postComments = commentsByPostId.get(comment.post_id) || [];
+    postComments.push(comment);
+    commentsByPostId.set(comment.post_id, postComments);
+  }
+  const commentsById = new Map(comments.map((comment) => [comment.id, comment]));
 
   const cards = await Promise.all(posts.map(async (post) => {
     const profile = profilesById.get(post.profile_id);
@@ -235,10 +262,67 @@ async function renderFeed({ append = false, preserveLoaded = false } = {}) {
       actions.append(deleteButton);
     }
     card.append(actions);
+
+    const postComments = commentsByPostId.get(post.id) || [];
+    const commentsSection = document.createElement('section');
+    commentsSection.className = 'community-comments';
+    commentsSection.setAttribute('aria-label', `Comentarios de ${username}`);
+    const commentsHeading = createTextElement(
+      'p',
+      'community-comments-count',
+      `${postComments.length} ${postComments.length === 1 ? 'comentario' : 'comentarios'}`
+    );
+    const commentsList = document.createElement('div');
+    commentsList.className = 'community-comment-list';
+
+    for (const comment of postComments) {
+      const commentProfile = profilesById.get(comment.profile_id);
+      const commentAuthor = commentProfile?.username || 'Miembro';
+      const commentRow = document.createElement('article');
+      commentRow.className = 'community-comment';
+      commentRow.append(createCommunityAvatar(commentAuthor, commentProfile?.avatar_path, mediaUrls));
+      const commentBody = document.createElement('div');
+      commentBody.className = 'community-comment-body';
+      const commentMeta = document.createElement('div');
+      commentMeta.className = 'community-comment-meta';
+      commentMeta.append(createTextElement('strong', '', commentAuthor));
+      const commentTime = createTextElement('time', 'community-comment-date', formatDate(comment.created_at));
+      commentTime.dateTime = comment.created_at;
+      commentMeta.append(commentTime);
+      commentBody.append(commentMeta, createTextElement('p', 'community-comment-content', comment.content));
+      commentRow.append(commentBody);
+      if (comment.profile_id === sessionUser.id || memberProfile.is_admin) {
+        const deleteCommentButton = createTextElement('button', 'community-delete-comment-button', 'Eliminar');
+        deleteCommentButton.type = 'button';
+        deleteCommentButton.dataset.action = 'delete-comment';
+        deleteCommentButton.dataset.commentId = comment.id;
+        commentRow.append(deleteCommentButton);
+      }
+      commentsList.append(commentRow);
+    }
+
+    const commentForm = document.createElement('form');
+    commentForm.className = 'community-comment-form';
+    commentForm.dataset.action = 'comment';
+    commentForm.dataset.postId = post.id;
+    const commentInput = document.createElement('textarea');
+    commentInput.rows = 1;
+    commentInput.maxLength = 500;
+    commentInput.placeholder = 'Escribe un comentario...';
+    commentInput.setAttribute('aria-label', `Escribe un comentario en la publicación de ${username}`);
+    commentInput.required = true;
+    const commentButton = createTextElement('button', 'button button-dark', 'Comentar');
+    commentButton.type = 'submit';
+    commentForm.append(commentInput, commentButton);
+    commentsSection.append(commentsHeading, commentsList, commentForm);
+    card.append(commentsSection);
     return card;
   }));
   if (renderId !== feedRenderId) return;
 
+  feedCommentsById = append
+    ? new Map([...feedCommentsById, ...commentsById])
+    : commentsById;
   const allPosts = append ? [...feedPostsById.values(), ...posts] : posts;
   feedPostsById = new Map(allPosts.map((post) => [post.id, post]));
   feedOffset = append ? start + posts.length : posts.length;
@@ -387,6 +471,32 @@ communityPosts.addEventListener('click', async (event) => {
   const card = button.closest('[data-post-id]');
   if (!card) return;
   const post = feedPostsById.get(card.dataset.postId);
+  if (button.dataset.action === 'delete-comment') {
+    const comment = feedCommentsById.get(button.dataset.commentId);
+    if (!comment) return;
+    if (!window.confirm('¿Eliminar este comentario? Esta acción no se puede deshacer.')) return;
+    button.disabled = true;
+    try {
+      const { data, error } = await supabase
+        .from('community_post_comments')
+        .delete()
+        .eq('id', comment.id)
+        .select('id')
+        .maybeSingle();
+      if (error) throw error;
+      if (!data) throw new Error('El comentario ya no existe o no tienes permiso para eliminarlo.');
+    } catch (error) {
+      showMessage(feedMessage, error.message || 'No se pudo eliminar el comentario.');
+      button.disabled = false;
+      return;
+    }
+    try {
+      await renderFeed({ preserveLoaded: true });
+    } catch (error) {
+      showMessage(feedMessage, `Comentario eliminado, pero no se pudo actualizar el inicio: ${error.message}`);
+    }
+    return;
+  }
   if (!post) return;
 
   if (button.dataset.action === 'like') {
@@ -431,6 +541,45 @@ communityPosts.addEventListener('click', async (event) => {
       showMessage(feedMessage, error.message || 'No se pudo eliminar la publicación.');
       button.disabled = false;
     }
+  }
+});
+
+communityPosts.addEventListener('submit', async (event) => {
+  const form = event.target.closest('form[data-action="comment"]');
+  if (!form) return;
+  event.preventDefault();
+  const input = form.querySelector('textarea');
+  const button = form.querySelector('button[type="submit"]');
+  const content = input.value.trim();
+  if (!content) {
+    input.focus();
+    return;
+  }
+
+  button.disabled = true;
+  button.textContent = 'Enviando...';
+  try {
+    const { error } = await supabase
+      .from('community_post_comments')
+      .insert({
+        post_id: form.dataset.postId,
+        profile_id: sessionUser.id,
+        content
+      });
+    if (error) throw error;
+  } catch (error) {
+    showMessage(feedMessage, error.message || 'No se pudo publicar el comentario.');
+    button.disabled = false;
+    button.textContent = 'Comentar';
+    return;
+  }
+  try {
+    await renderFeed({ preserveLoaded: true });
+  } catch (error) {
+    input.value = '';
+    button.disabled = false;
+    button.textContent = 'Comentar';
+    showMessage(feedMessage, `Comentario publicado, pero no se pudo actualizar el inicio: ${error.message}`);
   }
 });
 

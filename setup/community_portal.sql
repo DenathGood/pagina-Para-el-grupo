@@ -275,6 +275,50 @@ create policy "Members remove their own likes"
   to authenticated
   using (profile_id = (select auth.uid()));
 
+create table if not exists public.community_post_comments (
+  id uuid primary key default gen_random_uuid(),
+  post_id uuid not null references public.community_posts (id) on delete cascade,
+  profile_id uuid not null references public.profiles (id) on delete cascade,
+  content text not null check (
+    char_length(btrim(content)) between 1 and 500
+  ),
+  created_at timestamptz not null default now()
+);
+
+create index if not exists community_post_comments_post_created_idx
+  on public.community_post_comments (post_id, created_at);
+
+alter table public.community_post_comments enable row level security;
+revoke all on public.community_post_comments from anon, authenticated;
+grant select on public.community_post_comments to authenticated;
+grant insert (post_id, profile_id, content)
+  on public.community_post_comments to authenticated;
+grant delete on public.community_post_comments to authenticated;
+
+drop policy if exists "Members read community comments" on public.community_post_comments;
+create policy "Members read community comments"
+  on public.community_post_comments
+  for select
+  to authenticated
+  using ((select auth.uid()) is not null);
+
+drop policy if exists "Members comment as themselves" on public.community_post_comments;
+create policy "Members comment as themselves"
+  on public.community_post_comments
+  for insert
+  to authenticated
+  with check (profile_id = (select auth.uid()));
+
+drop policy if exists "Members and admins delete community comments" on public.community_post_comments;
+create policy "Members and admins delete community comments"
+  on public.community_post_comments
+  for delete
+  to authenticated
+  using (
+    profile_id = (select auth.uid())
+    or (select public.is_portal_admin())
+  );
+
 insert into storage.buckets (
   id,
   name,
