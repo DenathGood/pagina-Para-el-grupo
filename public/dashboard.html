@@ -28,7 +28,7 @@
     <div class="page-heading">
       <p class="eyebrow">ESPACIO DE MIEMBROS</p>
       <h1>Tu cuenta</h1>
-      <p>Completa tu perfil y envía tu solicitud cuando participes en un evento.</p>
+      <p id="dashboard-description">Completa tu perfil y envía tu solicitud cuando participes en un evento.</p>
     </div>
     <p class="global-message" id="global-message" role="status" aria-live="polite" hidden></p>
 
@@ -55,7 +55,7 @@
         </form>
       </section>
 
-      <section class="panel" aria-labelledby="request-title">
+      <section class="panel" id="request-panel" aria-labelledby="request-title">
         <div class="panel-heading">
           <div>
             <p class="eyebrow">SOLICITUD</p>
@@ -70,23 +70,12 @@
           <textarea id="request-message" name="message" rows="3" maxlength="500" placeholder="¿A qué evento asististe?"></textarea>
           <label for="evidence-file">Captura del evento</label>
           <input id="evidence-file" name="evidence" type="file" accept="image/jpeg,image/png,image/webp" required>
-          <p class="field-hint">Imagen JPG, PNG o WebP; máximo 5 MB. Solo tú y el administrador podrán verla.</p>
+          <p class="field-hint">Imagen JPG, PNG o WebP; máximo 5 MB. Solo el administrador podrá verla.</p>
           <p class="form-message" id="request-message-status" role="status" aria-live="polite"></p>
           <button class="button button-lime" id="send-request-button" type="submit">Enviar solicitud</button>
         </form>
       </section>
     </div>
-
-    <section class="panel list-panel" aria-labelledby="history-title">
-      <div class="panel-heading">
-        <div>
-          <p class="eyebrow">SEGUIMIENTO</p>
-          <h2 id="history-title">Mis solicitudes</h2>
-        </div>
-        <button class="button button-outline" id="refresh-history-button" type="button">Actualizar</button>
-      </div>
-      <div class="request-list" id="my-requests-list"></div>
-    </section>
 
     <section class="panel list-panel" id="admin-panel" aria-labelledby="admin-title" hidden>
       <div class="panel-heading">

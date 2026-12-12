@@ -3,6 +3,7 @@ import { createClient } from 'https://esm.sh/@supabase/supabase-js@2';
 const config = window.APP_CONFIG;
 const evidenceBucket = 'robux-event-proofs';
 const maxEvidenceSize = 5 * 1024 * 1024;
+const dashboardDescription = document.querySelector('#dashboard-description');
 const allowedEvidenceTypes = new Map([
   ['image/jpeg', 'jpg'],
   ['image/png', 'png'],
@@ -15,12 +16,12 @@ const logoutButton = document.querySelector('#logout-button');
 const profileForm = document.querySelector('#profile-form');
 const saveProfileButton = document.querySelector('#save-profile-button');
 const profileMessage = document.querySelector('#profile-message');
+const requestPanel = document.querySelector('#request-panel');
 const requestForm = document.querySelector('#request-form');
 const sendRequestButton = document.querySelector('#send-request-button');
 const requestMessageStatus = document.querySelector('#request-message-status');
 const adminPanel = document.querySelector('#admin-panel');
 const adminMessage = document.querySelector('#admin-message');
-const myRequestsList = document.querySelector('#my-requests-list');
 const adminRequestsList = document.querySelector('#admin-requests-list');
 
 let supabase;
@@ -80,33 +81,6 @@ function statusLabel(status) {
   if (status === 'approved') return 'Aprobada';
   if (status === 'rejected') return 'Rechazada';
   return 'Pendiente';
-}
-
-async function renderMemberRequests() {
-  const { data: requests, error } = await supabase
-    .from('robux_requests')
-    .select('id, amount, evidence_path, message, status, admin_note, created_at')
-    .eq('profile_id', sessionUser.id)
-    .order('created_at', { ascending: false });
-  if (error) throw error;
-
-  if (!requests.length) {
-    myRequestsList.replaceChildren(createTextElement('p', 'empty-state', 'Todavía no has enviado solicitudes.'));
-    return;
-  }
-
-  const cards = await Promise.all(requests.map(async (request) => {
-    const card = createTextElement('article', 'request-card');
-    const title = createTextElement('h3', '', `Solicitud de ${request.amount} Robux`);
-    const status = createTextElement('span', `status-badge status-${request.status}`, statusLabel(request.status));
-    const date = createTextElement('p', 'request-date', formatDate(request.created_at));
-    card.append(title, status, date);
-    if (request.message) card.append(createTextElement('p', 'request-note', request.message));
-    if (request.admin_note) card.append(createTextElement('p', 'admin-note', `Respuesta del administrador: ${request.admin_note}`));
-    addEvidenceLink(card, await createEvidenceLink(request.evidence_path));
-    return card;
-  }));
-  myRequestsList.replaceChildren(...cards);
 }
 
 async function renderAdminRequests() {
@@ -188,12 +162,16 @@ async function loadProfile() {
   if (error) throw error;
   memberProfile = data;
   memberLogin.textContent = data.username;
+  dashboardDescription.textContent = data.is_admin
+    ? 'Revisa y gestiona las solicitudes de la comunidad.'
+    : 'Completa tu perfil y envía tu solicitud cuando participes en un evento.';
   document.querySelector('#member-code').value = data.member_code;
   document.querySelector('#roblox-username').value = data.roblox_username || '';
   document.querySelector('#donation-game-url').value = data.donation_game_url || '';
   adminPanel.hidden = !data.is_admin;
+  requestPanel.hidden = data.is_admin;
   saveProfileButton.disabled = false;
-  sendRequestButton.disabled = false;
+  sendRequestButton.disabled = data.is_admin;
 }
 
 profileForm.addEventListener('submit', async (event) => {
@@ -234,6 +212,10 @@ profileForm.addEventListener('submit', async (event) => {
 requestForm.addEventListener('submit', async (event) => {
   event.preventDefault();
   showMessage(requestMessageStatus, '');
+  if (memberProfile.is_admin) {
+    showMessage(requestMessageStatus, 'Las cuentas de administrador no pueden enviar solicitudes.');
+    return;
+  }
   if (!memberProfile.roblox_username || !memberProfile.donation_game_url) {
     showMessage(requestMessageStatus, 'Guarda primero tu usuario de Roblox y el enlace de tu juego en el perfil.');
     return;
@@ -275,9 +257,7 @@ requestForm.addEventListener('submit', async (event) => {
     if (requestError) throw requestError;
 
     requestForm.reset();
-    showMessage(requestMessageStatus, 'Solicitud enviada. Puedes revisar su estado en “Mis solicitudes”.', true);
-    await renderMemberRequests();
-    if (memberProfile.is_admin) await renderAdminRequests();
+    showMessage(requestMessageStatus, 'Solicitud enviada. Solo el administrador puede verla.', true);
   } catch (error) {
     showMessage(requestMessageStatus, error.message || 'No se pudo enviar la solicitud.');
   } finally {
@@ -308,19 +288,9 @@ adminRequestsList.addEventListener('click', async (event) => {
       .eq('status', 'pending');
     if (error) throw error;
     await renderAdminRequests();
-    await renderMemberRequests();
   } catch (error) {
     showMessage(adminMessage, error.message || 'No se pudo actualizar la solicitud.');
     button.disabled = false;
-  }
-});
-
-document.querySelector('#refresh-history-button').addEventListener('click', async () => {
-  try {
-    await renderMemberRequests();
-  } catch (error) {
-    showMessage(globalMessage, error.message || 'No se pudo actualizar el historial.');
-    globalMessage.hidden = false;
   }
 });
 
@@ -359,7 +329,6 @@ async function initializeDashboard() {
   sessionUser = data.session.user;
 
   await loadProfile();
-  await renderMemberRequests();
   if (memberProfile.is_admin) await renderAdminRequests();
 }
 

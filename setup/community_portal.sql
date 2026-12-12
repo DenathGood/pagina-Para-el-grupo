@@ -102,21 +102,22 @@ grant update (status, admin_note, reviewed_at, reviewed_by)
   on public.robux_requests to authenticated;
 
 drop policy if exists "Members and admins can read requests" on public.robux_requests;
-create policy "Members and admins can read requests"
+drop policy if exists "Admins can read all requests" on public.robux_requests;
+create policy "Admins can read all requests"
   on public.robux_requests
   for select
   to authenticated
-  using (
-    profile_id = (select auth.uid())
-    or (select public.is_portal_admin())
-  );
+  using ((select public.is_portal_admin()));
 
 drop policy if exists "Members can submit their own requests" on public.robux_requests;
 create policy "Members can submit their own requests"
   on public.robux_requests
   for insert
   to authenticated
-  with check (profile_id = (select auth.uid()));
+  with check (
+    profile_id = (select auth.uid())
+    and not (select public.is_portal_admin())
+  );
 
 drop policy if exists "Admins can review requests" on public.robux_requests;
 create policy "Admins can review requests"
@@ -153,30 +154,21 @@ create policy "Members upload their own event proof"
   with check (
     bucket_id = 'robux-event-proofs'
     and (storage.foldername(name))[1] = (select auth.uid())::text
+    and not (select public.is_portal_admin())
   );
 
 drop policy if exists "Members and admins read event proofs" on storage.objects;
-create policy "Members and admins read event proofs"
+drop policy if exists "Admins read event proofs" on storage.objects;
+create policy "Admins read event proofs"
   on storage.objects
   for select
   to authenticated
   using (
     bucket_id = 'robux-event-proofs'
-    and (
-      (storage.foldername(name))[1] = (select auth.uid())::text
-      or (select public.is_portal_admin())
-    )
+    and (select public.is_portal_admin())
   );
 
 drop policy if exists "Members delete their own event proofs" on storage.objects;
-create policy "Members delete their own event proofs"
-  on storage.objects
-  for delete
-  to authenticated
-  using (
-    bucket_id = 'robux-event-proofs'
-    and (storage.foldername(name))[1] = (select auth.uid())::text
-  );
 
 -- After registering the ADMIN account, promote it from the SQL Editor.
 -- Verify the account first, then replace the name below if needed:
