@@ -23,10 +23,21 @@ const requestMessageStatus = document.querySelector('#request-message-status');
 const adminPanel = document.querySelector('#admin-panel');
 const adminMessage = document.querySelector('#admin-message');
 const adminRequestsList = document.querySelector('#admin-requests-list');
+const adminRequestSearch = document.querySelector('#admin-request-search');
+const adminRequestStatus = document.querySelector('#admin-request-status');
+const adminResultCount = document.querySelector('#admin-result-count');
+const requestCounts = {
+  pending: document.querySelector('#pending-request-count'),
+  approved: document.querySelector('#approved-request-count'),
+  rejected: document.querySelector('#rejected-request-count')
+};
 
 let supabase;
 let sessionUser;
 let memberProfile;
+let adminRequests = [];
+let adminProfilesById = new Map();
+let adminRenderId = 0;
 
 saveProfileButton.disabled = true;
 sendRequestButton.disabled = true;
@@ -83,6 +94,13 @@ function statusLabel(status) {
   return 'Pendiente';
 }
 
+function normalizeSearchText(value) {
+  return String(value || '')
+    .normalize('NFD')
+    .replace(/[\u0300-\u036f]/g, '')
+    .toLocaleLowerCase('es');
+}
+
 async function renderAdminRequests() {
   showMessage(adminMessage, '');
   const { data: requests, error } = await supabase
@@ -91,32 +109,70 @@ async function renderAdminRequests() {
     .order('created_at', { ascending: false });
   if (error) throw error;
 
-  if (!requests.length) {
-    adminRequestsList.replaceChildren(createTextElement('p', 'empty-state', 'La bandeja está vacía.'));
+  adminRequests = requests || [];
+  const profileIds = [...new Set(adminRequests.map((request) => request.profile_id))];
+  if (profileIds.length) {
+    const { data: profiles, error: profilesError } = await supabase
+      .from('profiles')
+      .select('id, username, roblox_username, donation_game_url, member_code')
+      .in('id', profileIds);
+    if (profilesError) throw profilesError;
+    adminProfilesById = new Map(profiles.map((profile) => [profile.id, profile]));
+  } else {
+    adminProfilesById = new Map();
+  }
+
+  for (const status of Object.keys(requestCounts)) {
+    requestCounts[status].textContent = String(
+      adminRequests.filter((request) => request.status === status).length
+    );
+  }
+  await renderFilteredAdminRequests();
+}
+
+async function renderFilteredAdminRequests() {
+  const renderId = ++adminRenderId;
+  const query = normalizeSearchText(adminRequestSearch.value.trim());
+  const selectedStatus = adminRequestStatus.value;
+  const filteredRequests = adminRequests.filter((request) => {
+    if (selectedStatus !== 'all' && request.status !== selectedStatus) return false;
+    const profile = adminProfilesById.get(request.profile_id);
+    const searchableText = normalizeSearchText([
+      profile?.username,
+      profile?.roblox_username,
+      profile?.member_code,
+      request.amount,
+      request.message,
+      request.admin_note
+    ].join(' '));
+    return searchableText.includes(query);
+  });
+
+  adminResultCount.textContent = `Mostrando ${filteredRequests.length} de ${adminRequests.length} solicitudes`;
+  if (!filteredRequests.length) {
+    const message = adminRequests.length
+      ? 'No hay solicitudes que coincidan con la busqueda y el filtro.'
+      : 'La bandeja esta vacia.';
+    adminRequestsList.replaceChildren(createTextElement('p', 'empty-state', message));
     return;
   }
 
-  const profileIds = [...new Set(requests.map((request) => request.profile_id))];
-  const { data: profiles, error: profilesError } = await supabase
-    .from('profiles')
-    .select('id, username, roblox_username, donation_game_url, member_code')
-    .in('id', profileIds);
-  if (profilesError) throw profilesError;
-  const profilesById = new Map(profiles.map((profile) => [profile.id, profile]));
-
-  const cards = await Promise.all(requests.map(async (request) => {
-    const profile = profilesById.get(request.profile_id);
+  const cards = await Promise.all(filteredRequests.map(async (request) => {
+    const profile = adminProfilesById.get(request.profile_id);
     const card = document.createElement('article');
     card.className = 'request-card admin-request-card';
     card.dataset.requestId = request.id;
     card.append(
-      createTextElement('h3', '', `${profile?.username || 'Cuenta'} solicita ${request.amount} Robux`),
+      createTextElement('h3', '', `${profile?.username || 'Cuenta'} · ${request.amount} Robux`),
       createTextElement('span', `status-badge status-${request.status}`, statusLabel(request.status)),
-      createTextElement('p', 'request-date', formatDate(request.created_at))
+      createTextElement('p', 'request-date', `Enviada: ${formatDate(request.created_at)}`)
     );
 
     if (profile) {
-      card.append(createTextElement('p', 'request-note', `Roblox: ${profile.roblox_username || 'Sin completar'} · ID: ${profile.member_code}`));
+      card.append(
+        createTextElement('p', 'request-note', `Usuario de Roblox: ${profile.roblox_username || 'Sin completar'}`),
+        createTextElement('p', 'request-note', `ID de miembro: ${profile.member_code || 'No disponible'}`)
+      );
       if (profile.donation_game_url) {
         const gameLink = createTextElement('a', 'evidence-link', 'Abrir juego de donaciones');
         gameLink.href = profile.donation_game_url;
@@ -139,10 +195,10 @@ async function renderAdminRequests() {
       noteLabel.append(noteInput);
       const actions = document.createElement('div');
       actions.className = 'review-actions';
-      const approveButton = createTextElement('button', 'button button-dark', 'Aprobar');
+      const approveButton = createTextElement('button', 'button button-dark', 'Aprobar solicitud');
       approveButton.type = 'button';
       approveButton.dataset.status = 'approved';
-      const rejectButton = createTextElement('button', 'button button-outline', 'Rechazar');
+      const rejectButton = createTextElement('button', 'button button-reject', 'Rechazar solicitud');
       rejectButton.type = 'button';
       rejectButton.dataset.status = 'rejected';
       actions.append(approveButton, rejectButton);
@@ -150,6 +206,7 @@ async function renderAdminRequests() {
     }
     return card;
   }));
+  if (renderId !== adminRenderId) return;
   adminRequestsList.replaceChildren(...cards);
 }
 
@@ -271,12 +328,16 @@ adminRequestsList.addEventListener('click', async (event) => {
   const card = button.closest('[data-request-id]');
   if (!card) return;
 
-  button.disabled = true;
+  const actionButtons = card.querySelectorAll('button[data-status]');
+  actionButtons.forEach((actionButton) => {
+    actionButton.disabled = true;
+  });
   showMessage(adminMessage, '');
   const status = button.dataset.status;
   const adminNote = card.querySelector('.admin-note-input').value.trim();
+  let saved = false;
   try {
-    const { error } = await supabase
+    const { data: updatedRequest, error } = await supabase
       .from('robux_requests')
       .update({
         status,
@@ -285,13 +346,39 @@ adminRequestsList.addEventListener('click', async (event) => {
         reviewed_by: sessionUser.id
       })
       .eq('id', card.dataset.requestId)
-      .eq('status', 'pending');
+      .eq('status', 'pending')
+      .select('id')
+      .maybeSingle();
     if (error) throw error;
+    if (!updatedRequest) {
+      throw new Error('Esta solicitud ya fue revisada. Actualiza la bandeja para ver su estado.');
+    }
+    saved = true;
     await renderAdminRequests();
+    showMessage(adminMessage, status === 'approved' ? 'Solicitud aprobada.' : 'Solicitud rechazada.', true);
   } catch (error) {
-    showMessage(adminMessage, error.message || 'No se pudo actualizar la solicitud.');
-    button.disabled = false;
+    const message = saved
+      ? `La solicitud se actualizo, pero no se pudo refrescar la bandeja: ${error.message}`
+      : error.message || 'No se pudo actualizar la solicitud.';
+    showMessage(adminMessage, message);
+    if (!saved) {
+      actionButtons.forEach((actionButton) => {
+        actionButton.disabled = false;
+      });
+    }
   }
+});
+
+adminRequestSearch.addEventListener('input', () => {
+  renderFilteredAdminRequests().catch((error) => {
+    showMessage(adminMessage, error.message || 'No se pudo filtrar la bandeja.');
+  });
+});
+
+adminRequestStatus.addEventListener('change', () => {
+  renderFilteredAdminRequests().catch((error) => {
+    showMessage(adminMessage, error.message || 'No se pudo filtrar la bandeja.');
+  });
 });
 
 document.querySelector('#refresh-admin-button').addEventListener('click', async () => {

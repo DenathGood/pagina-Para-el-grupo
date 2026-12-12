@@ -86,6 +86,32 @@
         <button class="button button-outline" id="refresh-admin-button" type="button">Actualizar</button>
       </div>
       <p class="form-message" id="admin-message" role="status" aria-live="polite"></p>
+      <div class="admin-summary" aria-label="Resumen de solicitudes">
+        <div class="admin-stat">
+          <span class="admin-stat-label">Pendientes</span>
+          <strong id="pending-request-count">0</strong>
+        </div>
+        <div class="admin-stat">
+          <span class="admin-stat-label">Aprobadas</span>
+          <strong id="approved-request-count">0</strong>
+        </div>
+        <div class="admin-stat">
+          <span class="admin-stat-label">Rechazadas</span>
+          <strong id="rejected-request-count">0</strong>
+        </div>
+      </div>
+      <div class="admin-filters">
+        <label class="admin-search-label" for="admin-request-search">Buscar por usuario, Roblox o ID de miembro</label>
+        <input id="admin-request-search" type="search" placeholder="Escribe para buscar..." autocomplete="off">
+        <label class="admin-status-label" for="admin-request-status">Estado</label>
+        <select id="admin-request-status">
+          <option value="all">Todos</option>
+          <option value="pending">Pendientes</option>
+          <option value="approved">Aprobadas</option>
+          <option value="rejected">Rechazadas</option>
+        </select>
+      </div>
+      <p class="admin-result-count" id="admin-result-count" aria-live="polite"></p>
       <div class="request-list" id="admin-requests-list"></div>
     </section>
   </main>
