@@ -14,7 +14,7 @@ Página estática para publicar en GitHub Pages. El inicio de sesión usa Supaba
 
 ### Seguimiento de solicitudes
 
-Para habilitar el historial, los comprobantes de entrega y la nueva comunidad, ejecuta el archivo completo `setup/community_portal.sql` en SQL Editor de Supabase despues de publicar los cambios. No necesitas volver a ejecutar `setup/supabase.sql`: ese archivo crea los perfiles iniciales. La comunidad es privada para usuarios con sesion iniciada; incluye publicaciones con fotos, Me gusta, comentarios y foto de perfil. Cada miembro puede borrar sus publicaciones y comentarios, y el administrador puede moderar publicaciones, comentarios y solicitudes.
+Para habilitar el historial, los comprobantes, la comunidad, los comentarios y las reacciones, ejecuta el archivo completo `setup/community_portal.sql` en SQL Editor de Supabase despues de publicar los cambios. Si ya lo ejecutaste antes, vuelve a ejecutarlo: migra los Me gusta existentes al nuevo sistema de reacciones sin que tengas que borrar datos manualmente. No necesitas volver a ejecutar `setup/supabase.sql`.
 
 ### Cuenta de administrador
 
@@ -30,7 +30,7 @@ set is_admin = true
 where id = 'PEGA_AQUI_EL_ID_VERIFICADO';
 ```
 
-Los demás usuarios no pueden cambiar su propio rol. El panel de administración muestra solicitudes y capturas privadas, permite aprobarlas o rechazarlas, registrar el envío de Robux con un comprobante privado y consultar un directorio privado de miembros con sus datos de Roblox. Los miembros pueden ver el estado de sus solicitudes y una vista previa de la captura antes de enviarla. Como no se guarda un correo real, el administrador debe restablecer las contraseñas manualmente desde Supabase.
+Los demás usuarios no pueden cambiar su propio rol. La bandeja administrativa de solicitudes está en su propia página y abre mostrando las pendientes. El administrador puede aprobarlas, rechazarlas y registrar el envío con un comprobante privado. Los miembros pueden ver sus propias solicitudes, editar su perfil y abrir perfiles de otros miembros. Los perfiles visibles para miembros con sesión muestran nombre, foto, usuario de Roblox, ID, enlace del juego y publicaciones; la edición solo está disponible para el dueño. Como no se guarda un correo real, el administrador debe restablecer las contraseñas manualmente desde Supabase.
 
 ## Vista previa
 

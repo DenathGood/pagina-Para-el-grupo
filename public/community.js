@@ -5,14 +5,12 @@ const config = window.APP_CONFIG;
 const mediaBucket = 'community-media';
 const globalMessage = document.querySelector('#community-global-message');
 const memberLogin = document.querySelector('#community-login');
+const adminRequestsLink = document.querySelector('#community-admin-requests-link');
 const logoutButton = document.querySelector('#community-logout');
 const profileName = document.querySelector('#community-profile-name');
 const avatarPreview = document.querySelector('#community-avatar-preview');
 const avatarInitials = document.querySelector('#community-avatar-initials');
-const avatarInput = document.querySelector('#avatar-file');
-const avatarFileStatus = document.querySelector('#avatar-file-status');
-const avatarMessage = document.querySelector('#avatar-message');
-const saveAvatarButton = document.querySelector('#save-avatar-button');
+const ownProfileLink = document.querySelector('#view-own-profile-link');
 const postForm = document.querySelector('#post-form');
 const postContent = document.querySelector('#post-content');
 const postImageInput = document.querySelector('#post-image');
@@ -56,14 +54,6 @@ function getInitials(name) {
   return String(name || '?').trim().slice(0, 1).toUpperCase() || '?';
 }
 
-async function createMediaUrl(path) {
-  const { data, error } = await supabase.storage
-    .from(mediaBucket)
-    .createSignedUrl(path, 3600);
-  if (error) throw error;
-  return data.signedUrl;
-}
-
 async function createMediaUrls(paths) {
   const uniquePaths = [...new Set(paths.filter(Boolean))];
   if (!uniquePaths.length) return new Map();
@@ -78,6 +68,14 @@ async function createMediaUrls(paths) {
     if (item.signedUrl) urlsByPath.set(item.path, item.signedUrl);
   }
   return urlsByPath;
+}
+
+async function createMediaUrl(path) {
+  const { data, error } = await supabase.storage
+    .from(mediaBucket)
+    .createSignedUrl(path, 3600);
+  if (error) throw error;
+  return data.signedUrl;
 }
 
 function getMediaUrl(path, mediaUrls) {
@@ -157,16 +155,16 @@ async function renderFeed({ append = false, preserveLoaded = false } = {}) {
   const postIds = posts.map((post) => post.id);
   const [
     { data: profiles, error: profilesError },
-    { data: likes, error: likesError },
+    { data: reactions, error: reactionsError },
     { data: comments, error: commentsError }
   ] = await Promise.all([
     supabase
       .from('community_profiles')
-      .select('id, username, avatar_path')
+      .select('id, username, avatar_path, roblox_username, member_code, donation_game_url')
       .in('id', profileIds),
     supabase
-      .from('community_post_likes')
-      .select('post_id, profile_id')
+      .from('community_post_reactions')
+      .select('post_id, profile_id, reaction_type')
       .in('post_id', postIds),
     supabase
       .from('community_post_comments')
@@ -175,14 +173,14 @@ async function renderFeed({ append = false, preserveLoaded = false } = {}) {
       .order('created_at', { ascending: true })
   ]);
   if (profilesError) throw profilesError;
-  if (likesError) throw likesError;
+  if (reactionsError) throw reactionsError;
   if (commentsError) throw commentsError;
 
   const commentProfileIds = [...new Set(comments.map((comment) => comment.profile_id))];
   const { data: commentProfiles, error: commentProfilesError } = commentProfileIds.length
     ? await supabase
       .from('community_profiles')
-      .select('id, username, avatar_path')
+      .select('id, username, avatar_path, roblox_username, member_code, donation_game_url')
       .in('id', commentProfileIds)
     : { data: [], error: null };
   if (commentProfilesError) throw commentProfilesError;
@@ -194,11 +192,11 @@ async function renderFeed({ append = false, preserveLoaded = false } = {}) {
     ...[...profiles, ...commentProfiles].map((profile) => profile.avatar_path),
     ...posts.map((post) => post.image_path)
   ]);
-  const likesByPostId = new Map();
-  for (const like of likes) {
-    const postLikes = likesByPostId.get(like.post_id) || [];
-    postLikes.push(like.profile_id);
-    likesByPostId.set(like.post_id, postLikes);
+  const reactionsByPostId = new Map();
+  for (const reaction of reactions) {
+    const postReactions = reactionsByPostId.get(reaction.post_id) || [];
+    postReactions.push(reaction);
+    reactionsByPostId.set(reaction.post_id, postReactions);
   }
   const commentsByPostId = new Map();
   for (const comment of comments) {
@@ -217,10 +215,14 @@ async function renderFeed({ append = false, preserveLoaded = false } = {}) {
 
     const header = document.createElement('div');
     header.className = 'community-post-header';
-    header.append(
+    const authorLink = document.createElement('a');
+    authorLink.className = 'community-profile-link';
+    authorLink.href = `./member.html?id=${encodeURIComponent(post.profile_id)}`;
+    authorLink.append(
       createCommunityAvatar(username, profile?.avatar_path, mediaUrls),
       createTextElement('strong', 'community-post-author', username)
     );
+    header.append(authorLink);
     const time = createTextElement('time', 'community-post-date', formatDate(post.created_at));
     time.dateTime = post.created_at;
     header.append(time);
@@ -244,16 +246,28 @@ async function renderFeed({ append = false, preserveLoaded = false } = {}) {
       card.append(imageLink);
     }
 
-    const postLikes = likesByPostId.get(post.id) || [];
+    const postReactions = reactionsByPostId.get(post.id) || [];
+    const myReaction = postReactions.find((reaction) => reaction.profile_id === sessionUser.id);
     const actions = document.createElement('div');
     actions.className = 'community-post-actions';
-    const likeButton = createTextElement('button', 'community-like-button', postLikes.includes(sessionUser.id) ? 'Te gusta' : 'Me gusta');
-    likeButton.type = 'button';
-    likeButton.dataset.action = 'like';
-    likeButton.setAttribute('aria-pressed', String(postLikes.includes(sessionUser.id)));
-    if (postLikes.includes(sessionUser.id)) likeButton.classList.add('is-liked');
-    const likeCount = createTextElement('span', 'community-like-count', `${postLikes.length} Me gusta`);
-    actions.append(likeButton, likeCount);
+    const reactionTypes = [
+      ['like', '👍', 'Me gusta'],
+      ['love', '❤️', 'Me encanta'],
+      ['laugh', '😂', 'Me divierte'],
+      ['angry', '😡', 'Me enoja']
+    ];
+    for (const [type, emoji, label] of reactionTypes) {
+      const count = postReactions.filter((reaction) => reaction.reaction_type === type).length;
+      const selected = myReaction?.reaction_type === type;
+      const reactionButton = createTextElement('button', 'community-reaction-button', `${emoji} ${count}`);
+      reactionButton.type = 'button';
+      reactionButton.dataset.action = 'react';
+      reactionButton.dataset.reaction = type;
+      reactionButton.setAttribute('aria-label', `${label}: ${count}`);
+      reactionButton.setAttribute('aria-pressed', String(selected));
+      if (selected) reactionButton.classList.add('is-selected');
+      actions.append(reactionButton);
+    }
 
     if (post.profile_id === sessionUser.id || memberProfile.is_admin) {
       const deleteButton = createTextElement('button', 'community-delete-button', 'Eliminar');
@@ -280,12 +294,20 @@ async function renderFeed({ append = false, preserveLoaded = false } = {}) {
       const commentAuthor = commentProfile?.username || 'Miembro';
       const commentRow = document.createElement('article');
       commentRow.className = 'community-comment';
-      commentRow.append(createCommunityAvatar(commentAuthor, commentProfile?.avatar_path, mediaUrls));
+      const commentAvatarLink = document.createElement('a');
+      commentAvatarLink.className = 'community-comment-avatar-link';
+      commentAvatarLink.href = `./member.html?id=${encodeURIComponent(comment.profile_id)}`;
+      commentAvatarLink.append(createCommunityAvatar(commentAuthor, commentProfile?.avatar_path, mediaUrls));
+      commentRow.append(commentAvatarLink);
       const commentBody = document.createElement('div');
       commentBody.className = 'community-comment-body';
       const commentMeta = document.createElement('div');
       commentMeta.className = 'community-comment-meta';
-      commentMeta.append(createTextElement('strong', '', commentAuthor));
+      const commentAuthorLink = document.createElement('a');
+      commentAuthorLink.className = 'community-comment-author-link';
+      commentAuthorLink.href = `./member.html?id=${encodeURIComponent(comment.profile_id)}`;
+      commentAuthorLink.append(createTextElement('strong', '', commentAuthor));
+      commentMeta.append(commentAuthorLink);
       const commentTime = createTextElement('time', 'community-comment-date', formatDate(comment.created_at));
       commentTime.dateTime = comment.created_at;
       commentMeta.append(commentTime);
@@ -335,61 +357,6 @@ async function renderFeed({ append = false, preserveLoaded = false } = {}) {
 function updatePublishButton() {
   publishPostButton.disabled = !postContent.value.trim() && !postImageInput.files[0];
 }
-
-avatarInput.addEventListener('change', () => {
-  const file = avatarInput.files[0];
-  saveAvatarButton.disabled = !file;
-  avatarFileStatus.textContent = file
-    ? `${file.name} (${(file.size / (1024 * 1024)).toFixed(1)} MB) seleccionada.`
-    : 'Elige una imagen JPG, PNG o WebP.';
-});
-
-document.querySelector('#avatar-form').addEventListener('submit', async (event) => {
-  event.preventDefault();
-  const file = avatarInput.files[0];
-  if (!file) {
-    showMessage(avatarMessage, 'Elige una foto primero.');
-    return;
-  }
-
-  saveAvatarButton.disabled = true;
-  saveAvatarButton.textContent = 'Guardando...';
-  showMessage(avatarMessage, 'Optimizando y guardando tu foto...');
-  let avatarSaved = false;
-  try {
-    const image = await prepareEvidence(file, { forceJpeg: true });
-    const avatarPath = `${sessionUser.id}/avatar.jpg`;
-    const { error: uploadError } = await supabase.storage
-      .from(mediaBucket)
-      .upload(avatarPath, image.file, { contentType: image.contentType, upsert: true });
-    if (uploadError) throw uploadError;
-
-    const { error } = await supabase
-      .from('profiles')
-      .update({ avatar_path: avatarPath })
-      .eq('id', sessionUser.id);
-    if (error) throw error;
-
-    memberProfile.avatar_path = avatarPath;
-    avatarSaved = true;
-    avatarInput.value = '';
-    avatarFileStatus.textContent = 'Elige una imagen JPG, PNG o WebP.';
-    await updateOwnAvatarPreview(avatarPath);
-    await renderFeed({ preserveLoaded: true });
-    showMessage(avatarMessage, 'Tu foto de perfil se actualizó.', true);
-  } catch (error) {
-    showMessage(
-      avatarMessage,
-      avatarSaved
-        ? `Tu foto se guardó, pero no se pudo actualizar su vista: ${error.message}`
-        : error.message || 'No se pudo guardar la foto.',
-      avatarSaved
-    );
-  } finally {
-    saveAvatarButton.disabled = !avatarInput.files[0];
-    saveAvatarButton.textContent = 'Guardar foto';
-  }
-});
 
 postContent.addEventListener('input', updatePublishButton);
 postImageInput.addEventListener('change', () => {
@@ -499,14 +466,21 @@ communityPosts.addEventListener('click', async (event) => {
   }
   if (!post) return;
 
-  if (button.dataset.action === 'like') {
+  if (button.dataset.action === 'react') {
     button.disabled = true;
     try {
       const query = supabase
-        .from('community_post_likes');
+        .from('community_post_reactions');
       const result = button.getAttribute('aria-pressed') === 'true'
         ? await query.delete().eq('post_id', post.id).eq('profile_id', sessionUser.id)
-        : await query.insert({ post_id: post.id, profile_id: sessionUser.id });
+        : await query.upsert(
+          {
+            post_id: post.id,
+            profile_id: sessionUser.id,
+            reaction_type: button.dataset.reaction
+          },
+          { onConflict: 'post_id,profile_id' }
+        );
       if (result.error) throw result.error;
       await renderFeed({ preserveLoaded: true });
     } catch (error) {
@@ -643,6 +617,8 @@ async function initializeCommunity() {
   memberLogin.textContent = profile.username;
   profileName.textContent = profile.username;
   avatarInitials.textContent = getInitials(profile.username);
+  ownProfileLink.href = `./member.html?id=${encodeURIComponent(profile.id)}`;
+  adminRequestsLink.hidden = !profile.is_admin;
   await updateOwnAvatarPreview(profile.avatar_path);
 
   try {

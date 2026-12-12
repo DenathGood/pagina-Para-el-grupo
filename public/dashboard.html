@@ -20,6 +20,8 @@
     </a>
     <div class="header-actions">
       <a class="button button-outline community-nav-link" href="./community.html">Comunidad</a>
+      <a class="button button-outline" href="./profile.html">Mi perfil</a>
+      <a class="button button-outline admin-requests-link" href="./requests.html" hidden>Solicitudes</a>
       <a class="button button-outline admin-members-link" href="#admin-members-panel" hidden>Miembros</a>
       <span id="member-login" class="member-login"></span>
       <button class="button button-outline" id="logout-button" type="button">Salir</button>
@@ -30,7 +32,7 @@
     <div class="page-heading">
       <p class="eyebrow">ESPACIO DE MIEMBROS</p>
       <h1 id="dashboard-title">Tu cuenta</h1>
-      <p id="dashboard-description">Completa tu perfil y envía tu solicitud cuando participes en un evento.</p>
+      <p id="dashboard-description">Solicita Robux y sigue el estado.</p>
       <nav class="member-quick-links" id="member-quick-links" aria-label="Accesos rápidos" hidden>
         <a class="button button-dark" href="#request-panel">Hacer una solicitud <span aria-hidden="true">↓</span></a>
         <a class="button button-outline" href="#member-requests-panel">Ver mis solicitudes</a>
@@ -50,18 +52,12 @@
         <div class="profile-completion" id="profile-completion" role="status" aria-live="polite" hidden>
           Completa tu perfil para desbloquear las solicitudes.
         </div>
-        <form id="profile-form" class="stack-form">
-          <label for="member-code">ID de miembro</label>
-          <input id="member-code" type="text" readonly aria-describedby="member-code-hint">
-          <p class="field-hint" id="member-code-hint">Compártelo si el administrador necesita identificar tu cuenta.</p>
-          <label for="roblox-username">Nombre de usuario de Roblox</label>
-          <input id="roblox-username" name="roblox-username" type="text" minlength="3" maxlength="20" pattern="[A-Za-z0-9_]{3,20}" autocomplete="off" required>
-          <label for="donation-game-url">Enlace de tu juego para donaciones</label>
-          <input id="donation-game-url" name="donation-game-url" type="url" placeholder="https://www.roblox.com/games/..." required>
-          <p class="field-hint">Usa el enlace de una página de juego de Roblox.</p>
-          <p class="form-message" id="profile-message" role="status" aria-live="polite"></p>
-          <button class="button button-dark" id="save-profile-button" type="submit">Guardar perfil</button>
-        </form>
+        <div class="dashboard-profile-details">
+          <p>Usuario Roblox <strong id="dashboard-roblox-username">—</strong></p>
+          <p>ID de miembro <strong id="dashboard-member-code">—</strong></p>
+          <p>Juego <a id="dashboard-donation-game" target="_blank" rel="noopener noreferrer" hidden>Abrir enlace</a><span id="dashboard-no-game">Sin configurar</span></p>
+        </div>
+        <a class="button button-dark" href="./profile.html">Editar perfil</a>
       </section>
 
       <section class="panel" id="request-panel" aria-labelledby="request-title">
@@ -70,11 +66,11 @@
             <p class="eyebrow">SOLICITUD</p>
             <h2 id="request-title">Solicitar Robux</h2>
           </div>
-          <p>Adjunta una captura que muestre que estuviste en el evento.</p>
+          <p>Adjunta la captura del evento.</p>
         </div>
         <p class="request-profile-hint" id="request-profile-hint">
           <span id="request-profile-hint-text">Completa tu perfil para empezar.</span>
-          <a href="#profile-form" id="request-profile-link">Ir a mi perfil</a>
+          <a href="./profile.html" id="request-profile-link">Completar perfil</a>
         </p>
         <form id="request-form" class="stack-form">
           <label for="request-amount">Cantidad de Robux</label>
@@ -87,7 +83,7 @@
             <img class="evidence-preview" id="evidence-preview" alt="Vista previa de la captura del evento">
             <span>Vista previa privada: solo el administrador verá esta captura.</span>
           </div>
-          <p class="field-hint">Puedes elegir una foto o abrir la cámara. Las fotos grandes se optimizan antes de subirlas; máximo 40 MB originales.</p>
+          <p class="field-hint">JPG, PNG o WebP · Máximo 40 MB.</p>
           <p class="field-hint evidence-file-status" id="evidence-file-status" role="status" aria-live="polite">JPG, PNG y WebP; la imagen solo la verá el administrador.</p>
           <p class="form-message" id="request-message-status" role="status" aria-live="polite"></p>
           <button class="button button-lime" id="send-request-button" type="submit">Enviar solicitud</button>
@@ -108,47 +104,18 @@
       <div class="request-list" id="member-requests-list"></div>
     </section>
 
-    <section class="panel list-panel" id="admin-panel" aria-labelledby="admin-title" hidden>
+    <section class="panel list-panel admin-home-panel" id="admin-home-panel" aria-labelledby="admin-title" hidden>
       <div class="panel-heading">
         <div>
           <p class="eyebrow">ADMINISTRACIÓN</p>
-          <h2 id="admin-title">Bandeja de solicitudes</h2>
-        </div>
-        <button class="button button-outline" id="refresh-admin-button" type="button">Actualizar</button>
-      </div>
-      <p class="form-message" id="admin-message" role="status" aria-live="polite"></p>
-      <div class="admin-summary" aria-label="Resumen de solicitudes">
-        <div class="admin-stat">
-          <span class="admin-stat-label">Pendientes</span>
-          <strong id="pending-request-count">0</strong>
-        </div>
-        <div class="admin-stat">
-          <span class="admin-stat-label">Aprobadas</span>
-          <strong id="approved-request-count">0</strong>
-        </div>
-        <div class="admin-stat">
-          <span class="admin-stat-label">Rechazadas</span>
-          <strong id="rejected-request-count">0</strong>
-        </div>
-        <div class="admin-stat">
-          <span class="admin-stat-label">Robux enviados</span>
-          <strong id="paid-request-count">0</strong>
+          <h2 id="admin-title">Administrar comunidad</h2>
         </div>
       </div>
-      <div class="admin-filters">
-        <label class="admin-search-label" for="admin-request-search">Buscar por usuario, Roblox o ID de miembro</label>
-        <input id="admin-request-search" type="search" placeholder="Escribe para buscar..." autocomplete="off">
-        <label class="admin-status-label" for="admin-request-status">Estado</label>
-        <select id="admin-request-status">
-          <option value="all">Todos</option>
-          <option value="pending">Pendientes</option>
-          <option value="approved">Aprobadas</option>
-          <option value="rejected">Rechazadas</option>
-          <option value="paid">Robux enviados</option>
-        </select>
+      <p>Gestiona solicitudes y consulta los perfiles de los miembros.</p>
+      <div class="admin-home-actions">
+        <a class="button button-dark" href="./requests.html">Abrir solicitudes <span aria-hidden="true">→</span></a>
+        <a class="button button-outline" href="#admin-members-panel">Ver miembros</a>
       </div>
-      <p class="admin-result-count" id="admin-result-count" aria-live="polite"></p>
-      <div class="request-list" id="admin-requests-list"></div>
     </section>
 
     <section class="panel list-panel admin-members-panel" id="admin-members-panel" aria-labelledby="admin-members-title" hidden>

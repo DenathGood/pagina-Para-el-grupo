@@ -58,7 +58,7 @@ grant execute on function public.is_portal_admin() to authenticated;
 create or replace view public.community_profiles
 with (security_barrier = true)
 as
-select id, username, avatar_path
+select id, username, avatar_path, roblox_username, member_code, donation_game_url
 from public.profiles;
 
 revoke all on public.community_profiles from public, anon;
@@ -274,6 +274,58 @@ create policy "Members remove their own likes"
   for delete
   to authenticated
   using (profile_id = (select auth.uid()));
+
+create table if not exists public.community_post_reactions (
+  post_id uuid not null references public.community_posts (id) on delete cascade,
+  profile_id uuid not null references public.profiles (id) on delete cascade,
+  reaction_type text not null check (reaction_type in ('like', 'love', 'laugh', 'angry')),
+  created_at timestamptz not null default now(),
+  primary key (post_id, profile_id)
+);
+
+alter table public.community_post_reactions enable row level security;
+revoke all on public.community_post_reactions from public, anon, authenticated;
+grant select, delete on public.community_post_reactions to authenticated;
+grant insert (post_id, profile_id, reaction_type)
+  on public.community_post_reactions to authenticated;
+grant update (post_id, profile_id, reaction_type)
+  on public.community_post_reactions to authenticated;
+
+drop policy if exists "Members read community reactions" on public.community_post_reactions;
+create policy "Members read community reactions"
+  on public.community_post_reactions
+  for select
+  to authenticated
+  using ((select auth.uid()) is not null);
+
+drop policy if exists "Members add their own reactions" on public.community_post_reactions;
+create policy "Members add their own reactions"
+  on public.community_post_reactions
+  for insert
+  to authenticated
+  with check (profile_id = (select auth.uid()));
+
+drop policy if exists "Members update their own reactions" on public.community_post_reactions;
+create policy "Members update their own reactions"
+  on public.community_post_reactions
+  for update
+  to authenticated
+  using (profile_id = (select auth.uid()))
+  with check (profile_id = (select auth.uid()));
+
+drop policy if exists "Members remove their own reactions" on public.community_post_reactions;
+create policy "Members remove their own reactions"
+  on public.community_post_reactions
+  for delete
+  to authenticated
+  using (profile_id = (select auth.uid()));
+
+insert into public.community_post_reactions (post_id, profile_id, reaction_type)
+select post_id, profile_id, 'like'
+from public.community_post_likes
+on conflict (post_id, profile_id) do nothing;
+
+delete from public.community_post_likes;
 
 create table if not exists public.community_post_comments (
   id uuid primary key default gen_random_uuid(),

@@ -6,13 +6,14 @@ const evidenceBucket = 'robux-event-proofs';
 const dashboardTitle = document.querySelector('#dashboard-title');
 const dashboardDescription = document.querySelector('#dashboard-description');
 const memberQuickLinks = document.querySelector('#member-quick-links');
+const dashboardRobloxUsername = document.querySelector('#dashboard-roblox-username');
+const dashboardMemberCode = document.querySelector('#dashboard-member-code');
+const dashboardDonationGame = document.querySelector('#dashboard-donation-game');
+const dashboardNoGame = document.querySelector('#dashboard-no-game');
 
 const globalMessage = document.querySelector('#global-message');
 const memberLogin = document.querySelector('#member-login');
 const logoutButton = document.querySelector('#logout-button');
-const profileForm = document.querySelector('#profile-form');
-const saveProfileButton = document.querySelector('#save-profile-button');
-const profileMessage = document.querySelector('#profile-message');
 const profileCompletion = document.querySelector('#profile-completion');
 const requestPanel = document.querySelector('#request-panel');
 const requestProfileHintText = document.querySelector('#request-profile-hint-text');
@@ -28,8 +29,9 @@ const memberRequestsPanel = document.querySelector('#member-requests-panel');
 const memberRequestsMessage = document.querySelector('#member-requests-message');
 const memberRequestsList = document.querySelector('#member-requests-list');
 const refreshMemberRequestsButton = document.querySelector('#refresh-member-requests-button');
-const adminPanel = document.querySelector('#admin-panel');
+const adminHomePanel = document.querySelector('#admin-home-panel');
 const adminMembersPanel = document.querySelector('#admin-members-panel');
+const adminRequestsLink = document.querySelector('.admin-requests-link');
 const adminMembersLink = document.querySelector('.admin-members-link');
 const adminMessage = document.querySelector('#admin-message');
 const adminRequestsList = document.querySelector('#admin-requests-list');
@@ -59,7 +61,6 @@ let adminMembersRenderId = 0;
 let memberRequestRenderId = 0;
 let evidencePreviewUrl;
 
-saveProfileButton.disabled = true;
 sendRequestButton.disabled = true;
 
 function showMessage(element, text, success = false) {
@@ -474,7 +475,11 @@ async function renderFilteredAdminMembers() {
     details.className = 'member-directory-details';
     const nameRow = document.createElement('div');
     nameRow.className = 'member-directory-name';
-    nameRow.append(createTextElement('h3', '', member.username));
+    const nameHeading = createTextElement('h3', '', '');
+    const profileLink = createTextElement('a', 'member-profile-link', member.username);
+    profileLink.href = `./member.html?id=${encodeURIComponent(member.id)}`;
+    nameHeading.append(profileLink);
+    nameRow.append(nameHeading);
     if (member.is_admin) nameRow.append(createTextElement('span', 'member-admin-badge', 'Admin'));
     details.append(nameRow);
     details.append(
@@ -518,55 +523,21 @@ async function loadProfile() {
   dashboardTitle.textContent = data.is_admin ? 'Panel de comunidad' : 'Tu cuenta';
   memberQuickLinks.hidden = data.is_admin;
   dashboardDescription.textContent = data.is_admin
-    ? 'Revisa y gestiona las solicitudes de la comunidad.'
-    : 'Completa tu perfil y envía tu solicitud cuando participes en un evento.';
-  document.querySelector('#member-code').value = data.member_code;
-  document.querySelector('#roblox-username').value = data.roblox_username || '';
-  document.querySelector('#donation-game-url').value = data.donation_game_url || '';
-  adminPanel.hidden = !data.is_admin;
+    ? 'Solicitudes y miembros.'
+    : 'Solicita Robux y sigue el estado.';
+  dashboardRobloxUsername.textContent = data.roblox_username || 'Sin configurar';
+  dashboardMemberCode.textContent = data.member_code || 'No disponible';
+  dashboardDonationGame.hidden = !data.donation_game_url || !validateGameUrl(data.donation_game_url);
+  dashboardDonationGame.href = dashboardDonationGame.hidden ? '#' : data.donation_game_url;
+  dashboardNoGame.hidden = !dashboardDonationGame.hidden;
+  adminHomePanel.hidden = !data.is_admin;
+  adminRequestsLink.hidden = !data.is_admin;
   adminMembersPanel.hidden = !data.is_admin;
   adminMembersLink.hidden = !data.is_admin;
   requestPanel.hidden = data.is_admin;
   memberRequestsPanel.hidden = data.is_admin;
-  saveProfileButton.disabled = false;
   updateRequestReadiness();
 }
-
-profileForm.addEventListener('submit', async (event) => {
-  event.preventDefault();
-  showMessage(profileMessage, '');
-  const robloxUsername = document.querySelector('#roblox-username').value.trim();
-  const donationGameUrl = document.querySelector('#donation-game-url').value.trim();
-
-  if (!/^[A-Za-z0-9_]{3,20}$/.test(robloxUsername)) {
-    showMessage(profileMessage, 'El usuario de Roblox debe tener 3–20 letras, números o guiones bajos.');
-    return;
-  }
-  if (!validateGameUrl(donationGameUrl)) {
-    showMessage(profileMessage, 'Pega un enlace HTTPS de Roblox.');
-    return;
-  }
-
-  saveProfileButton.disabled = true;
-  try {
-    const { error } = await supabase
-      .from('profiles')
-      .update({
-        roblox_username: robloxUsername,
-        donation_game_url: donationGameUrl
-      })
-      .eq('id', sessionUser.id);
-    if (error) throw error;
-    memberProfile.roblox_username = robloxUsername;
-    memberProfile.donation_game_url = donationGameUrl;
-    updateRequestReadiness();
-    showMessage(profileMessage, 'Perfil guardado.', true);
-  } catch (error) {
-    showMessage(profileMessage, error.message || 'No se pudo guardar el perfil.');
-  } finally {
-    saveProfileButton.disabled = false;
-  }
-});
 
 evidenceFileInput.addEventListener('change', () => {
   if (evidencePreviewUrl) URL.revokeObjectURL(evidencePreviewUrl);
@@ -680,7 +651,7 @@ requestForm.addEventListener('submit', async (event) => {
   }
 });
 
-adminRequestsList.addEventListener('click', async (event) => {
+adminRequestsList?.addEventListener('click', async (event) => {
   const button = event.target.closest('button[data-status]');
   if (!button) return;
   const card = button.closest('[data-request-id]');
@@ -727,7 +698,7 @@ adminRequestsList.addEventListener('click', async (event) => {
   }
 });
 
-adminRequestsList.addEventListener('click', async (event) => {
+adminRequestsList?.addEventListener('click', async (event) => {
   const button = event.target.closest('button[data-mark-paid]');
   if (!button) return;
   const card = button.closest('[data-request-id]');
@@ -794,7 +765,7 @@ adminRequestsList.addEventListener('click', async (event) => {
   }
 });
 
-adminRequestsList.addEventListener('click', async (event) => {
+adminRequestsList?.addEventListener('click', async (event) => {
   const editButton = event.target.closest('button[data-action="edit-request"]');
   if (editButton) {
     const card = editButton.closest('[data-request-id]');
@@ -876,19 +847,19 @@ adminRequestsList.addEventListener('click', async (event) => {
   }
 });
 
-adminRequestSearch.addEventListener('input', () => {
+adminRequestSearch?.addEventListener('input', () => {
   renderFilteredAdminRequests().catch((error) => {
     showMessage(adminMessage, error.message || 'No se pudo filtrar la bandeja.');
   });
 });
 
-adminRequestStatus.addEventListener('change', () => {
+adminRequestStatus?.addEventListener('change', () => {
   renderFilteredAdminRequests().catch((error) => {
     showMessage(adminMessage, error.message || 'No se pudo filtrar la bandeja.');
   });
 });
 
-document.querySelector('#refresh-admin-button').addEventListener('click', async () => {
+document.querySelector('#refresh-admin-button')?.addEventListener('click', async () => {
   try {
     await renderAdminRequests();
   } catch (error) {
@@ -955,11 +926,6 @@ async function initializeDashboard() {
 
   await loadProfile();
   if (memberProfile.is_admin) {
-    try {
-      await renderAdminRequests();
-    } catch (error) {
-      showMessage(adminMessage, error.message || 'No se pudo cargar la bandeja de solicitudes.');
-    }
     try {
       await renderAdminMembers();
     } catch (error) {

@@ -1,0 +1,58 @@
+<!doctype html>
+<html lang="es">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#f0f3f0">
+  <title>Robux Reunidos | Perfil</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=DM+Mono:wght@400;500&family=Space+Grotesk:wght@400;500;600;700&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="./styles.css">
+  <script src="./config.js"></script>
+  <script type="module" src="./member.js"></script>
+</head>
+<body class="dashboard-page member-profile-page">
+  <header class="dashboard-header">
+    <a class="brand" href="./community.html" aria-label="Robux Reunidos">
+      <span class="brand-mark" aria-hidden="true"><i></i><i></i><i></i><i></i></span>
+      <span>ROBux<span class="brand-light">/</span>REUNIDOS</span>
+    </a>
+    <nav class="community-nav" aria-label="Navegación">
+      <a class="button button-outline" href="./community.html">Comunidad</a>
+      <a class="button button-outline" href="./dashboard.html">Mi cuenta</a>
+      <span id="member-profile-login" class="member-login"></span>
+      <button class="button button-outline" id="member-profile-logout" type="button">Salir</button>
+    </nav>
+  </header>
+  <main class="member-profile-main">
+    <p class="global-message" id="member-profile-message" role="status" aria-live="polite" hidden></p>
+    <section class="panel member-profile-card" aria-labelledby="member-profile-name">
+      <div class="member-profile-overview">
+        <div class="member-profile-avatar">
+          <img id="member-profile-photo" alt="" hidden>
+          <span id="member-profile-initials" aria-hidden="true">?</span>
+        </div>
+        <div class="member-profile-title">
+          <p class="eyebrow">PERFIL DE MIEMBRO</p>
+          <h1 id="member-profile-name">Cargando...</h1>
+          <a class="button button-outline" id="member-profile-edit" href="./profile.html" hidden>Editar mi perfil</a>
+        </div>
+      </div>
+      <div class="member-profile-details">
+        <div><span>Usuario de Roblox</span><strong id="member-profile-roblox">—</strong></div>
+        <div><span>ID de miembro</span><strong id="member-profile-code">—</strong></div>
+        <div><span>Juego</span><a id="member-profile-game" target="_blank" rel="noopener noreferrer" hidden>Abrir juego ↗</a><strong id="member-profile-no-game">Sin configurar</strong></div>
+      </div>
+    </section>
+    <section class="member-profile-post-section" aria-labelledby="member-profile-posts-title">
+      <div class="community-section-heading">
+        <h2 id="member-profile-posts-title">Publicaciones</h2>
+      </div>
+      <p class="form-message" id="member-posts-message" role="status" aria-live="polite"></p>
+      <div class="community-posts" id="member-profile-posts"></div>
+      <button class="button button-outline community-load-more" id="member-posts-more" type="button" hidden>Ver más</button>
+    </section>
+  </main>
+</body>
+</html>

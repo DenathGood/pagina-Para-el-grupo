@@ -1,0 +1,61 @@
+<!doctype html>
+<html lang="es">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#f4f3ec">
+  <title>Robux Reunidos | Solicitudes</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=DM+Mono:wght@400;500&family=Space+Grotesk:wght@400;500;600;700&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="./styles.css">
+  <script src="./config.js"></script>
+  <script type="module" src="./requests.js"></script>
+</head>
+<body class="dashboard-page requests-page">
+  <header class="dashboard-header">
+    <a class="brand" href="./dashboard.html" aria-label="Robux Reunidos">
+      <span class="brand-mark" aria-hidden="true"><i></i><i></i><i></i><i></i></span>
+      <span>ROBux<span class="brand-light">/</span>REUNIDOS</span>
+    </a>
+    <nav class="community-nav" aria-label="Navegación">
+      <a class="button button-outline" href="./dashboard.html">Mi panel</a>
+      <a class="button button-outline" href="./community.html">Comunidad</a>
+      <span id="requests-admin-login" class="member-login"></span>
+      <button class="button button-outline" id="requests-logout" type="button">Salir</button>
+    </nav>
+  </header>
+  <main class="dashboard-main">
+    <div class="page-heading">
+      <p class="eyebrow">ADMINISTRACIÓN</p>
+      <h1>Solicitudes</h1>
+      <p>Revisa y responde a las solicitudes de los miembros.</p>
+    </div>
+    <p class="global-message" id="requests-global-message" role="status" aria-live="polite" hidden></p>
+    <section class="panel requests-inbox" aria-label="Bandeja de solicitudes">
+      <div class="admin-summary" aria-label="Resumen">
+        <div class="admin-stat"><span class="admin-stat-label">Pendientes</span><strong id="pending-count">0</strong></div>
+        <div class="admin-stat"><span class="admin-stat-label">Aprobadas</span><strong id="approved-count">0</strong></div>
+        <div class="admin-stat"><span class="admin-stat-label">Rechazadas</span><strong id="rejected-count">0</strong></div>
+        <div class="admin-stat"><span class="admin-stat-label">Enviadas</span><strong id="paid-count">0</strong></div>
+      </div>
+      <div class="requests-toolbar">
+        <label for="request-filter">Estado</label>
+        <select id="request-filter">
+          <option value="pending" selected>Pendientes</option>
+          <option value="approved">Aprobadas</option>
+          <option value="rejected">Rechazadas</option>
+          <option value="paid">Robux enviados</option>
+          <option value="all">Todas</option>
+        </select>
+        <label for="request-search">Buscar</label>
+        <input id="request-search" type="search" placeholder="Usuario, Roblox o ID">
+        <button class="button button-outline" id="refresh-requests" type="button">Actualizar</button>
+      </div>
+      <p class="admin-result-count" id="request-result-count" aria-live="polite"></p>
+      <p class="form-message" id="requests-message" role="status" aria-live="polite"></p>
+      <div class="request-list" id="requests-list"></div>
+    </section>
+  </main>
+</body>
+</html>
