@@ -37,7 +37,8 @@ const adminResultCount = document.querySelector('#admin-result-count');
 const requestCounts = {
   pending: document.querySelector('#pending-request-count'),
   approved: document.querySelector('#approved-request-count'),
-  rejected: document.querySelector('#rejected-request-count')
+  rejected: document.querySelector('#rejected-request-count'),
+  paid: document.querySelector('#paid-request-count')
 };
 
 let supabase;
@@ -177,8 +178,8 @@ async function createEvidenceLink(path) {
   return data.signedUrl;
 }
 
-function addEvidenceLink(card, signedUrl) {
-  const link = createTextElement('a', 'evidence-link', 'Ver captura');
+function addEvidenceLink(card, signedUrl, label = 'Ver captura') {
+  const link = createTextElement('a', 'evidence-link', label);
   link.href = signedUrl;
   link.target = '_blank';
   link.rel = 'noopener noreferrer';
@@ -191,11 +192,15 @@ function statusLabel(status) {
   return 'Pendiente';
 }
 
+function requestStatusLabel(request) {
+  return request.paid_at ? 'Robux enviados' : statusLabel(request.status);
+}
+
 async function renderMemberRequests() {
   const renderId = ++memberRequestRenderId;
   const { data: requests, error } = await supabase
     .from('robux_requests')
-    .select('id, amount, message, status, admin_note, created_at, reviewed_at')
+    .select('id, amount, message, status, admin_note, created_at, reviewed_at, delivery_note, delivery_evidence_path, paid_at')
     .eq('profile_id', sessionUser.id)
     .order('created_at', { ascending: false });
   if (error) throw error;
@@ -209,12 +214,12 @@ async function renderMemberRequests() {
     return;
   }
 
-  const cards = requests.map((request) => {
+  const cards = await Promise.all(requests.map(async (request) => {
     const card = document.createElement('article');
     card.className = 'request-card member-request-card';
     card.append(
       createTextElement('h3', '', `Solicitud de ${request.amount} Robux`),
-      createTextElement('span', `status-badge status-${request.status}`, statusLabel(request.status)),
+      createTextElement('span', `status-badge status-${request.paid_at ? 'paid' : request.status}`, requestStatusLabel(request)),
       createTextElement('p', 'request-date', `Enviada: ${formatDate(request.created_at)}`)
     );
     if (request.reviewed_at) {
@@ -226,15 +231,31 @@ async function renderMemberRequests() {
     if (request.admin_note) {
       card.append(createTextElement('p', 'admin-note', `Respuesta del administrador: ${request.admin_note}`));
     }
+    if (request.paid_at) {
+      card.append(createTextElement('p', 'request-date', `Robux enviados: ${formatDate(request.paid_at)}`));
+    }
+    if (request.delivery_note) {
+      card.append(createTextElement('p', 'admin-note', `Mensaje del administrador: ${request.delivery_note}`));
+    }
 
-    const statusMessage = request.status === 'pending'
-      ? 'Ya recibimos tu solicitud y está pendiente de revisión. No necesitas enviarla otra vez.'
-      : request.status === 'approved'
-        ? 'Tu solicitud fue aprobada. Consulta con el administrador la entrega de Robux.'
-        : 'Tu solicitud fue rechazada. Revisa la respuesta del administrador para más información.';
+    const statusMessage = request.paid_at
+      ? 'El administrador confirmó el envío de tus Robux. Puedes abrir el comprobante adjunto.'
+      : request.status === 'pending'
+        ? 'Ya recibimos tu solicitud y está pendiente de revisión. No necesitas enviarla otra vez.'
+        : request.status === 'approved'
+          ? 'Tu solicitud fue aprobada y está pendiente de que te envíen los Robux.'
+          : 'Tu solicitud fue rechazada. Revisa la respuesta del administrador para más información.';
     card.append(createTextElement('p', 'member-request-status-message', statusMessage));
+    if (request.delivery_evidence_path) {
+      addEvidenceLink(
+        card,
+        await createEvidenceLink(request.delivery_evidence_path),
+        'Ver comprobante de entrega'
+      );
+    }
     return card;
-  });
+  }));
+  if (renderId !== memberRequestRenderId) return;
   memberRequestsList.replaceChildren(...cards);
   showMessage(memberRequestsMessage, '');
 }
@@ -250,7 +271,7 @@ async function renderAdminRequests() {
   showMessage(adminMessage, '');
   const { data: requests, error } = await supabase
     .from('robux_requests')
-    .select('id, profile_id, amount, evidence_path, message, status, admin_note, created_at')
+    .select('id, profile_id, amount, evidence_path, message, status, admin_note, created_at, delivery_note, delivery_evidence_path, paid_at, paid_by')
     .order('created_at', { ascending: false });
   if (error) throw error;
 
@@ -267,11 +288,14 @@ async function renderAdminRequests() {
     adminProfilesById = new Map();
   }
 
-  for (const status of Object.keys(requestCounts)) {
+  for (const status of ['pending', 'approved', 'rejected']) {
     requestCounts[status].textContent = String(
-      adminRequests.filter((request) => request.status === status).length
+      adminRequests.filter((request) => (
+        request.status === status && !(status === 'approved' && request.paid_at)
+      )).length
     );
   }
+  requestCounts.paid.textContent = String(adminRequests.filter((request) => request.paid_at).length);
   await renderFilteredAdminRequests();
 }
 
@@ -280,7 +304,9 @@ async function renderFilteredAdminRequests() {
   const query = normalizeSearchText(adminRequestSearch.value.trim());
   const selectedStatus = adminRequestStatus.value;
   const filteredRequests = adminRequests.filter((request) => {
-    if (selectedStatus !== 'all' && request.status !== selectedStatus) return false;
+    if (selectedStatus === 'paid' && !request.paid_at) return false;
+    if (selectedStatus === 'approved' && (request.status !== 'approved' || request.paid_at)) return false;
+    if (selectedStatus !== 'all' && selectedStatus !== 'paid' && request.status !== selectedStatus) return false;
     const profile = adminProfilesById.get(request.profile_id);
     const searchableText = normalizeSearchText([
       profile?.username,
@@ -288,7 +314,8 @@ async function renderFilteredAdminRequests() {
       profile?.member_code,
       request.amount,
       request.message,
-      request.admin_note
+      request.admin_note,
+      request.delivery_note
     ].join(' '));
     return searchableText.includes(query);
   });
@@ -309,7 +336,7 @@ async function renderFilteredAdminRequests() {
     card.dataset.requestId = request.id;
     card.append(
       createTextElement('h3', '', `${profile?.username || 'Cuenta'} · ${request.amount} Robux`),
-      createTextElement('span', `status-badge status-${request.status}`, statusLabel(request.status)),
+      createTextElement('span', `status-badge status-${request.paid_at ? 'paid' : request.status}`, requestStatusLabel(request)),
       createTextElement('p', 'request-date', `Enviada: ${formatDate(request.created_at)}`)
     );
 
@@ -330,6 +357,19 @@ async function renderFilteredAdminRequests() {
     if (request.message) card.append(createTextElement('p', 'request-note', request.message));
     if (request.admin_note) card.append(createTextElement('p', 'admin-note', `Nota guardada: ${request.admin_note}`));
     addEvidenceLink(card, await createEvidenceLink(request.evidence_path));
+    if (request.paid_at) {
+      card.append(createTextElement('p', 'request-date', `Robux enviados: ${formatDate(request.paid_at)}`));
+      if (request.delivery_note) {
+        card.append(createTextElement('p', 'admin-note', `Mensaje de entrega: ${request.delivery_note}`));
+      }
+      if (request.delivery_evidence_path) {
+        addEvidenceLink(
+          card,
+          await createEvidenceLink(request.delivery_evidence_path),
+          'Ver comprobante de entrega'
+        );
+      }
+    }
 
     if (request.status === 'pending') {
       const noteLabel = createTextElement('label', 'admin-note-label', 'Respuesta (opcional)');
@@ -348,6 +388,29 @@ async function renderFilteredAdminRequests() {
       rejectButton.dataset.status = 'rejected';
       actions.append(approveButton, rejectButton);
       card.append(noteLabel, actions);
+    } else if (request.status === 'approved' && !request.paid_at) {
+      const deliveryEvidenceLabel = createTextElement('label', 'admin-note-label', 'Captura del envío de Robux (obligatoria)');
+      const deliveryEvidenceInput = document.createElement('input');
+      deliveryEvidenceInput.className = 'delivery-evidence-input';
+      deliveryEvidenceInput.type = 'file';
+      deliveryEvidenceInput.accept = 'image/*';
+      deliveryEvidenceInput.required = true;
+      deliveryEvidenceLabel.append(deliveryEvidenceInput);
+
+      const deliveryNoteLabel = createTextElement('label', 'admin-note-label', 'Mensaje para el usuario (opcional)');
+      const deliveryNoteInput = document.createElement('textarea');
+      deliveryNoteInput.className = 'admin-note-input delivery-note-input';
+      deliveryNoteInput.maxLength = 500;
+      deliveryNoteInput.rows = 2;
+      deliveryNoteLabel.append(deliveryNoteInput);
+
+      const actions = document.createElement('div');
+      actions.className = 'review-actions';
+      const paidButton = createTextElement('button', 'button button-paid', 'Confirmar envío de Robux');
+      paidButton.type = 'button';
+      paidButton.dataset.markPaid = 'true';
+      card.append(deliveryEvidenceLabel, deliveryNoteLabel, actions);
+      actions.append(paidButton);
     }
     return card;
   }));
@@ -551,6 +614,73 @@ adminRequestsList.addEventListener('click', async (event) => {
       actionButtons.forEach((actionButton) => {
         actionButton.disabled = false;
       });
+    }
+  }
+});
+
+adminRequestsList.addEventListener('click', async (event) => {
+  const button = event.target.closest('button[data-mark-paid]');
+  if (!button) return;
+  const card = button.closest('[data-request-id]');
+  if (!card) return;
+
+  const evidenceFile = card.querySelector('.delivery-evidence-input').files[0];
+  if (!evidenceFile) {
+    showMessage(adminMessage, 'Adjunta la captura del envío antes de confirmar el pago.');
+    card.querySelector('.delivery-evidence-input').focus();
+    return;
+  }
+
+  const actionButtons = card.querySelectorAll('button[data-status], button[data-mark-paid]');
+  actionButtons.forEach((actionButton) => {
+    actionButton.disabled = true;
+  });
+  button.textContent = 'Guardando envío...';
+  showMessage(adminMessage, 'Preparando y subiendo el comprobante...');
+  let saved = false;
+  let evidenceUploaded = false;
+  try {
+    const evidence = await prepareEvidence(evidenceFile);
+    const evidencePath = `${sessionUser.id}/deliveries/${card.dataset.requestId}-${createEvidenceId()}.${evidence.extension}`;
+    const { error: uploadError } = await supabase.storage
+      .from(evidenceBucket)
+      .upload(evidencePath, evidence.file, { contentType: evidence.contentType, upsert: false });
+    if (uploadError) throw uploadError;
+    evidenceUploaded = true;
+
+    const { data: updatedRequest, error } = await supabase
+      .from('robux_requests')
+      .update({
+        delivery_note: card.querySelector('.delivery-note-input').value.trim() || null,
+        delivery_evidence_path: evidencePath,
+        paid_at: new Date().toISOString(),
+        paid_by: sessionUser.id
+      })
+      .eq('id', card.dataset.requestId)
+      .eq('status', 'approved')
+      .is('paid_at', null)
+      .select('id')
+      .maybeSingle();
+    if (error) throw error;
+    if (!updatedRequest) {
+      throw new Error('Esta solicitud ya fue pagada o cambió de estado. Actualiza la bandeja.');
+    }
+
+    saved = true;
+    await renderAdminRequests();
+    showMessage(adminMessage, 'Envío de Robux confirmado. El usuario ya puede ver la respuesta y el comprobante.', true);
+  } catch (error) {
+    const message = saved
+      ? `Los Robux quedaron registrados como enviados, pero no se pudo actualizar la bandeja: ${error.message}`
+      : evidenceUploaded
+        ? `El comprobante se subió, pero no se pudo registrar el envío: ${error.message}`
+        : error.message || 'No se pudo confirmar el envío de Robux.';
+    showMessage(adminMessage, message);
+    if (!saved) {
+      actionButtons.forEach((actionButton) => {
+        actionButton.disabled = false;
+      });
+      button.textContent = 'Confirmar envío de Robux';
     }
   }
 });

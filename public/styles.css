@@ -260,7 +260,7 @@ h1 { margin: 25px 0 18px; font-size: clamp(58px, 6.3vw, 88px); line-height: .96;
 .list-panel { margin-top: 18px; }
 .list-panel .panel-heading { align-items: center; }
 .list-panel .panel-heading .button { min-height: 36px; padding: 0 13px; }
-.admin-summary { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 10px; margin: 20px 0; }
+.admin-summary { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 10px; margin: 20px 0; }
 .admin-stat { padding: 13px 15px; border: 1px solid var(--line); background: #fbfaf5; }
 .admin-stat-label { display: block; color: var(--muted); font: 10px var(--mono); text-transform: uppercase; }
 .admin-stat strong { display: block; margin-top: 6px; font-size: 24px; }
@@ -284,15 +284,19 @@ h1 { margin: 25px 0 18px; font-size: clamp(58px, 6.3vw, 88px); line-height: .96;
 .status-badge { position: absolute; top: 14px; right: 14px; padding: 5px 8px; background: #eeede5; color: #575b51; font: 9px var(--mono); text-transform: uppercase; }
 .status-approved { background: #e7f2d5; color: #42651f; }
 .status-rejected { background: #fae5df; color: #9c3e29; }
+.status-paid { background: #dceaf7; color: #28547b; }
 .evidence-link { display: inline-block; margin: 5px 12px 5px 0; color: #9c432b; font-size: 11px; font-weight: 600; text-decoration: underline; text-underline-offset: 3px; }
 .admin-note { padding: 9px; background: #eeede5; }
-.admin-note-label { margin-top: 13px !important; }
+.admin-note-label { display: block; margin-top: 13px !important; }
 .admin-note-input { display: block; margin-top: 7px; font-weight: 400; }
+.delivery-evidence-input { display: block; width: 100%; min-height: 52px; margin-top: 7px; padding: 9px; border: 1px solid #d6d6cb; border-radius: 3px; background: #fbfaf5; color: var(--ink); font: 12px var(--display); }
 .review-actions { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 10px; }
 .review-actions .button { min-height: 38px; padding: 0 13px; }
 .review-actions .button:disabled { cursor: wait; opacity: .6; }
 .button-reject { border: 1px solid #e4b7aa; background: #fae5df; color: #8e3422; }
 .button-reject:hover { background: #f5d6cd; }
+.button-paid { background: #dceaf7; color: #214766; }
+.button-paid:hover { background: #c9def0; }
 .empty-state { margin: 0; padding: 15px; color: var(--muted); font-size: 12px; }
 .global-message { margin: 0 0 18px; padding: 12px 14px; color: #8d5126; background: #fff4e8; font-size: 12px; line-height: 1.5; }
 

@@ -30,7 +30,7 @@ set is_admin = true
 where id = 'PEGA_AQUI_EL_ID_VERIFICADO';
 ```
 
-Los demás usuarios no pueden cambiar su propio rol. El panel de administración muestra solicitudes y capturas privadas, y permite aprobarlas o rechazarlas; la entrega de Robux se gestiona fuera del sitio. Como no se guarda un correo real, el administrador debe restablecer las contraseñas manualmente desde Supabase.
+Los demás usuarios no pueden cambiar su propio rol. El panel de administración muestra solicitudes y capturas privadas, permite aprobarlas o rechazarlas y registrar el envío de Robux con un comprobante privado que el miembro puede consultar. Como no se guarda un correo real, el administrador debe restablecer las contraseñas manualmente desde Supabase.
 
 ## Vista previa
 

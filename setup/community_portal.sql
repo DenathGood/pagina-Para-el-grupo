@@ -82,10 +82,50 @@ create table if not exists public.robux_requests (
   status text not null default 'pending'
     check (status in ('pending', 'approved', 'rejected')),
   admin_note text check (admin_note is null or char_length(admin_note) <= 500),
+  delivery_note text check (delivery_note is null or char_length(delivery_note) <= 500),
+  delivery_evidence_path text,
+  paid_at timestamptz,
+  paid_by uuid references public.profiles (id) on delete set null,
   created_at timestamptz not null default now(),
   reviewed_at timestamptz,
-  reviewed_by uuid references public.profiles (id) on delete set null
+  reviewed_by uuid references public.profiles (id) on delete set null,
+  constraint robux_requests_paid_requires_evidence
+    check (
+      paid_at is null
+      or (
+        status = 'approved'
+        and delivery_evidence_path is not null
+      )
+    )
 );
+
+alter table public.robux_requests
+  add column if not exists delivery_note text
+    check (delivery_note is null or char_length(delivery_note) <= 500),
+  add column if not exists delivery_evidence_path text,
+  add column if not exists paid_at timestamptz,
+  add column if not exists paid_by uuid references public.profiles (id) on delete set null;
+
+do $$
+begin
+  if not exists (
+    select 1
+    from pg_constraint
+    where conrelid = 'public.robux_requests'::regclass
+      and conname = 'robux_requests_paid_requires_evidence'
+  ) then
+    alter table public.robux_requests
+      add constraint robux_requests_paid_requires_evidence
+      check (
+        paid_at is null
+        or (
+          status = 'approved'
+          and delivery_evidence_path is not null
+        )
+      );
+  end if;
+end;
+$$;
 
 create index if not exists robux_requests_profile_created_idx
   on public.robux_requests (profile_id, created_at desc);
@@ -98,7 +138,10 @@ revoke all on public.robux_requests from anon, authenticated;
 grant select on public.robux_requests to authenticated;
 grant insert (profile_id, amount, evidence_path, message)
   on public.robux_requests to authenticated;
-grant update (status, admin_note, reviewed_at, reviewed_by)
+grant update (
+  status, admin_note, reviewed_at, reviewed_by,
+  delivery_note, delivery_evidence_path, paid_at, paid_by
+)
   on public.robux_requests to authenticated;
 
 drop policy if exists "Members and admins can read requests" on public.robux_requests;
@@ -173,6 +216,32 @@ create policy "Admins read event proofs"
   using (
     bucket_id = 'robux-event-proofs'
     and (select public.is_portal_admin())
+  );
+
+drop policy if exists "Admins upload delivery proofs" on storage.objects;
+create policy "Admins upload delivery proofs"
+  on storage.objects
+  for insert
+  to authenticated
+  with check (
+    bucket_id = 'robux-event-proofs'
+    and (select public.is_portal_admin())
+  );
+
+drop policy if exists "Members read their delivery proofs" on storage.objects;
+create policy "Members read their delivery proofs"
+  on storage.objects
+  for select
+  to authenticated
+  using (
+    bucket_id = 'robux-event-proofs'
+    and exists (
+      select 1
+      from public.robux_requests
+      where profile_id = (select auth.uid())
+        and paid_at is not null
+        and delivery_evidence_path = storage.objects.name
+    )
   );
 
 drop policy if exists "Members delete their own event proofs" on storage.objects;
