@@ -20,6 +20,7 @@
     </a>
     <div class="header-actions">
       <a class="button button-outline community-nav-link" href="./community.html">Comunidad</a>
+      <a class="button button-outline admin-members-link" href="#admin-members-panel" hidden>Miembros</a>
       <span id="member-login" class="member-login"></span>
       <button class="button button-outline" id="logout-button" type="button">Salir</button>
     </div>
@@ -28,8 +29,12 @@
   <main class="dashboard-main">
     <div class="page-heading">
       <p class="eyebrow">ESPACIO DE MIEMBROS</p>
-      <h1>Tu cuenta</h1>
+      <h1 id="dashboard-title">Tu cuenta</h1>
       <p id="dashboard-description">Completa tu perfil y envía tu solicitud cuando participes en un evento.</p>
+      <nav class="member-quick-links" id="member-quick-links" aria-label="Accesos rápidos" hidden>
+        <a class="button button-dark" href="#request-panel">Hacer una solicitud <span aria-hidden="true">↓</span></a>
+        <a class="button button-outline" href="#member-requests-panel">Ver mis solicitudes</a>
+      </nav>
     </div>
     <p class="global-message" id="global-message" role="status" aria-live="polite" hidden></p>
 
@@ -41,6 +46,9 @@
             <h2 id="profile-title">Tus datos de Roblox</h2>
           </div>
           <p>Tu ID de miembro es único y no se puede cambiar.</p>
+        </div>
+        <div class="profile-completion" id="profile-completion" role="status" aria-live="polite" hidden>
+          Completa tu perfil para desbloquear las solicitudes.
         </div>
         <form id="profile-form" class="stack-form">
           <label for="member-code">ID de miembro</label>
@@ -64,6 +72,10 @@
           </div>
           <p>Adjunta una captura que muestre que estuviste en el evento.</p>
         </div>
+        <p class="request-profile-hint" id="request-profile-hint">
+          <span id="request-profile-hint-text">Completa tu perfil para empezar.</span>
+          <a href="#profile-form" id="request-profile-link">Ir a mi perfil</a>
+        </p>
         <form id="request-form" class="stack-form">
           <label for="request-amount">Cantidad de Robux</label>
           <input id="request-amount" name="amount" type="number" min="1" step="1" placeholder="Ej. 25" required>
@@ -71,6 +83,10 @@
           <textarea id="request-message" name="message" rows="3" maxlength="500" placeholder="¿A qué evento asististe?"></textarea>
           <label for="evidence-file">Captura del evento</label>
           <input id="evidence-file" name="evidence" type="file" accept="image/*" required>
+          <div class="evidence-preview-wrap" id="evidence-preview-wrap" hidden>
+            <img class="evidence-preview" id="evidence-preview" alt="Vista previa de la captura del evento">
+            <span>Vista previa privada: solo el administrador verá esta captura.</span>
+          </div>
           <p class="field-hint">Puedes elegir una foto o abrir la cámara. Las fotos grandes se optimizan antes de subirlas; máximo 40 MB originales.</p>
           <p class="field-hint evidence-file-status" id="evidence-file-status" role="status" aria-live="polite">JPG, PNG y WebP; la imagen solo la verá el administrador.</p>
           <p class="form-message" id="request-message-status" role="status" aria-live="polite"></p>
@@ -133,6 +149,24 @@
       </div>
       <p class="admin-result-count" id="admin-result-count" aria-live="polite"></p>
       <div class="request-list" id="admin-requests-list"></div>
+    </section>
+
+    <section class="panel list-panel admin-members-panel" id="admin-members-panel" aria-labelledby="admin-members-title" hidden>
+      <div class="panel-heading">
+        <div>
+          <p class="eyebrow">SOLO ADMINISTRACIÓN</p>
+          <h2 id="admin-members-title">Directorio de miembros</h2>
+        </div>
+        <button class="button button-outline" id="refresh-admin-members-button" type="button">Actualizar miembros</button>
+      </div>
+      <p class="admin-members-privacy">Este directorio solo está disponible en tu cuenta de administrador.</p>
+      <div class="admin-filters member-directory-filters">
+        <label for="admin-member-search">Buscar por cuenta, usuario de Roblox o ID</label>
+        <input id="admin-member-search" type="search" placeholder="Escribe para buscar..." autocomplete="off">
+      </div>
+      <p class="admin-result-count" id="admin-member-result-count" aria-live="polite"></p>
+      <p class="form-message" id="admin-members-message" role="status" aria-live="polite"></p>
+      <div class="member-directory" id="admin-members-list"></div>
     </section>
   </main>
 </body>
