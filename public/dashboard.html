@@ -1,0 +1,104 @@
+<!doctype html>
+<html lang="es">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#f4f3ec">
+  <title>Robux Reunidos | Mi cuenta</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=DM+Mono:wght@400;500&family=Space+Grotesk:wght@400;500;600;700&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="./styles.css">
+  <script src="./config.js"></script>
+  <script type="module" src="./dashboard.js"></script>
+</head>
+<body class="dashboard-page">
+  <header class="dashboard-header">
+    <a class="brand" href="./index.html" aria-label="Robux Reunidos">
+      <span class="brand-mark" aria-hidden="true"><i></i><i></i><i></i><i></i></span>
+      <span>ROBux<span class="brand-light">/</span>REUNIDOS</span>
+    </a>
+    <div class="header-actions">
+      <span id="member-login" class="member-login"></span>
+      <button class="button button-outline" id="logout-button" type="button">Salir</button>
+    </div>
+  </header>
+
+  <main class="dashboard-main">
+    <div class="page-heading">
+      <p class="eyebrow">ESPACIO DE MIEMBROS</p>
+      <h1>Tu cuenta</h1>
+      <p>Completa tu perfil y envía tu solicitud cuando participes en un evento.</p>
+    </div>
+    <p class="global-message" id="global-message" role="status" aria-live="polite" hidden></p>
+
+    <div class="dashboard-grid">
+      <section class="panel" aria-labelledby="profile-title">
+        <div class="panel-heading">
+          <div>
+            <p class="eyebrow">PERFIL</p>
+            <h2 id="profile-title">Tus datos de Roblox</h2>
+          </div>
+          <p>Tu ID de miembro es único y no se puede cambiar.</p>
+        </div>
+        <form id="profile-form" class="stack-form">
+          <label for="member-code">ID de miembro</label>
+          <input id="member-code" type="text" readonly aria-describedby="member-code-hint">
+          <p class="field-hint" id="member-code-hint">Compártelo si el administrador necesita identificar tu cuenta.</p>
+          <label for="roblox-username">Nombre de usuario de Roblox</label>
+          <input id="roblox-username" name="roblox-username" type="text" minlength="3" maxlength="20" pattern="[A-Za-z0-9_]{3,20}" autocomplete="off" required>
+          <label for="donation-game-url">Enlace de tu juego para donaciones</label>
+          <input id="donation-game-url" name="donation-game-url" type="url" placeholder="https://www.roblox.com/games/..." required>
+          <p class="field-hint">Usa el enlace de una página de juego de Roblox.</p>
+          <p class="form-message" id="profile-message" role="status" aria-live="polite"></p>
+          <button class="button button-dark" id="save-profile-button" type="submit">Guardar perfil</button>
+        </form>
+      </section>
+
+      <section class="panel" aria-labelledby="request-title">
+        <div class="panel-heading">
+          <div>
+            <p class="eyebrow">SOLICITUD</p>
+            <h2 id="request-title">Solicitar Robux</h2>
+          </div>
+          <p>Adjunta una captura que muestre que estuviste en el evento.</p>
+        </div>
+        <form id="request-form" class="stack-form">
+          <label for="request-amount">Cantidad de Robux</label>
+          <input id="request-amount" name="amount" type="number" min="1" step="1" placeholder="Ej. 25" required>
+          <label for="request-message">Nota para el administrador <span class="optional">(opcional)</span></label>
+          <textarea id="request-message" name="message" rows="3" maxlength="500" placeholder="¿A qué evento asististe?"></textarea>
+          <label for="evidence-file">Captura del evento</label>
+          <input id="evidence-file" name="evidence" type="file" accept="image/jpeg,image/png,image/webp" required>
+          <p class="field-hint">Imagen JPG, PNG o WebP; máximo 5 MB. Solo tú y el administrador podrán verla.</p>
+          <p class="form-message" id="request-message-status" role="status" aria-live="polite"></p>
+          <button class="button button-lime" id="send-request-button" type="submit">Enviar solicitud</button>
+        </form>
+      </section>
+    </div>
+
+    <section class="panel list-panel" aria-labelledby="history-title">
+      <div class="panel-heading">
+        <div>
+          <p class="eyebrow">SEGUIMIENTO</p>
+          <h2 id="history-title">Mis solicitudes</h2>
+        </div>
+        <button class="button button-outline" id="refresh-history-button" type="button">Actualizar</button>
+      </div>
+      <div class="request-list" id="my-requests-list"></div>
+    </section>
+
+    <section class="panel list-panel" id="admin-panel" aria-labelledby="admin-title" hidden>
+      <div class="panel-heading">
+        <div>
+          <p class="eyebrow">ADMINISTRACIÓN</p>
+          <h2 id="admin-title">Bandeja de solicitudes</h2>
+        </div>
+        <button class="button button-outline" id="refresh-admin-button" type="button">Actualizar</button>
+      </div>
+      <p class="form-message" id="admin-message" role="status" aria-live="polite"></p>
+      <div class="request-list" id="admin-requests-list"></div>
+    </section>
+  </main>
+</body>
+</html>

@@ -5,14 +5,28 @@ Página estática para publicar en GitHub Pages. El inicio de sesión usa Supaba
 ## Activar las cuentas
 
 1. Crea un proyecto gratuito en [Supabase](https://supabase.com/).
-2. En Supabase, abre **SQL Editor**, crea una consulta y ejecuta el contenido de `setup/supabase.sql`. La tabla y la restricción única guardan los nombres en minúsculas para que `Jugador1` y `jugador1` cuenten como el mismo nombre.
-3. En **Project Settings → API**, copia la URL del proyecto y la clave pública `anon` (o `publishable`). Nunca pongas una clave `service_role` en la página.
-4. Pega esos dos valores en `public/config.js`, en `supabaseUrl` y `supabaseAnonKey`.
-5. En **Authentication → Providers → Email**, desactiva la confirmación de correo. La página usa un alias interno terminado en `.invalid` para adaptar el nombre de usuario al inicio de sesión de Supabase; los miembros no reciben ni necesitan un correo.
-6. En **Authentication → URL Configuration**, añade la URL de GitHub Pages a **Site URL** y a **Redirect URLs**. Para una URL de proyecto, será parecida a `https://TU-USUARIO.github.io/TU-REPOSITORIO/`.
-7. Sube el contenido del repositorio a GitHub. En **Settings → Pages**, selecciona **GitHub Actions** como origen. El flujo incluido publica la carpeta `public` automáticamente al subir cambios a la rama `main`.
+2. Si aún no lo hiciste, ejecuta `setup/supabase.sql` desde **SQL Editor** para crear perfiles y autenticación.
+3. Ejecuta también `setup/community_portal.sql`. Añade el perfil de Roblox, ID fijo, solicitudes, almacenamiento privado y permisos de administrador. Se puede volver a ejecutar sin recrear las tablas existentes.
+4. En **Authentication → Sign In / Providers**, deja **Email** habilitado y **Confirm email** desactivado. La página usa un alias interno terminado en `.invalid`; los miembros solo ven nombre de usuario y contraseña.
+5. En **Project Settings → API**, usa la URL del proyecto y la clave pública `anon` o `publishable` en `public/config.js`. Nunca publiques una clave `service_role`.
+6. En **Authentication → URL Configuration**, agrega la URL de GitHub Pages a **Site URL** y **Redirect URLs**.
+7. En **Settings → Pages**, selecciona **GitHub Actions**. El flujo publica `public` al subir cambios a `main`.
 
-Como no se usa un correo real, los miembros no pueden restablecer su contraseña por email. El administrador debe cambiarla desde Supabase. La clave pública se puede incluir en la web porque las tablas están protegidas con RLS; la clave secreta de servicio nunca debe publicarse.
+### Cuenta de administrador
+
+Registra primero la cuenta del sitio con el nombre `ADMIN`. En **SQL Editor**, consulta su ID, verifica que sea tu cuenta y promuévela usando ese ID:
+
+```sql
+select id, username
+from public.profiles
+where username_key = lower('ADMIN');
+
+update public.profiles
+set is_admin = true
+where id = 'PEGA_AQUI_EL_ID_VERIFICADO';
+```
+
+Los demás usuarios no pueden cambiar su propio rol. El panel de administración muestra solicitudes y capturas privadas, y permite aprobarlas o rechazarlas; la entrega de Robux se gestiona fuera del sitio. Como no se guarda un correo real, el administrador debe restablecer las contraseñas manualmente desde Supabase.
 
 ## Vista previa
 

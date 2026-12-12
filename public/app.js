@@ -4,8 +4,6 @@ const form = document.querySelector('#account-form');
 const message = document.querySelector('#form-message');
 const submitButton = document.querySelector('#submit-button');
 const tabs = [...document.querySelectorAll('.tab')];
-const welcomeState = document.querySelector('#welcome-state');
-const welcomeName = document.querySelector('#welcome-name');
 const passwordInput = document.querySelector('#password');
 const usernameInput = document.querySelector('#username');
 const setupNotice = document.querySelector('#setup-notice');
@@ -37,25 +35,8 @@ function setMode(nextMode) {
   showMessage('');
 }
 
-function showMember(username) {
-  form.hidden = true;
-  document.querySelector('.account-tabs').hidden = true;
-  setupNotice.hidden = true;
-  welcomeName.textContent = username;
-  welcomeState.hidden = false;
-}
-
-async function loadUsername(userId) {
-  const { data, error } = await supabase
-    .from('profiles')
-    .select('username')
-    .eq('id', userId)
-    .single();
-  if (error) throw error;
-  return data.username;
-}
-
 tabs.forEach((tab) => tab.addEventListener('click', () => setMode(tab.dataset.mode)));
+setMode('login');
 
 form.addEventListener('submit', async (event) => {
   event.preventDefault();
@@ -91,10 +72,8 @@ form.addEventListener('submit', async (event) => {
       }
 
       if (data.session) {
-        showMember(username);
+        window.location.replace('./dashboard.html');
       } else {
-        form.reset();
-        setMode('login');
         showMessage('La cuenta se creó, pero Supabase aún pide confirmar un correo. El administrador debe desactivar esa opción para permitir el acceso solo con nombre y contraseña.');
       }
       return;
@@ -102,7 +81,7 @@ form.addEventListener('submit', async (event) => {
 
     const { data, error } = await supabase.auth.signInWithPassword({ email, password });
     if (error) throw error;
-    showMember(await loadUsername(data.user.id));
+    window.location.replace('./dashboard.html');
   } catch (error) {
     showMessage(error.message || 'Ocurrió un error. Inténtalo otra vez.');
   } finally {
@@ -111,25 +90,15 @@ form.addEventListener('submit', async (event) => {
   }
 });
 
-document.querySelector('#logout-button').addEventListener('click', async () => {
-  if (supabase) await supabase.auth.signOut();
-  welcomeState.hidden = true;
-  form.hidden = false;
-  document.querySelector('.account-tabs').hidden = false;
-  form.reset();
-  setMode('login');
-});
-
 if (config?.supabaseUrl && config?.supabaseAnonKey) {
   supabase = createClient(config.supabaseUrl, config.supabaseAnonKey);
-  supabase.auth.getSession().then(async ({ data: { session } }) => {
-    if (!session) return;
-    try {
-      showMember(await loadUsername(session.user.id));
-    } catch {
-      await supabase.auth.signOut();
+  supabase.auth.getSession().then(({ data, error }) => {
+    if (error) {
+      showMessage(error.message);
+      return;
     }
-  });
+    if (data.session) window.location.replace('./dashboard.html');
+  }).catch((error) => showMessage(error.message || 'No se pudo revisar la sesión.'));
 } else {
   setupNotice.hidden = false;
   setupNotice.textContent = 'Para activar las cuentas, configura Supabase siguiendo README.md. La página puede publicarse en GitHub Pages sin mantener tu PC encendida.';
