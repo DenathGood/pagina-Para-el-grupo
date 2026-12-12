@@ -2,6 +2,7 @@ alter table public.profiles
   add column if not exists is_admin boolean not null default false,
   add column if not exists roblox_username text,
   add column if not exists donation_game_url text,
+  add column if not exists avatar_path text,
   add column if not exists member_code text generated always as (
     'RR-' || upper(replace(id::text, '-', ''))
   ) stored;
@@ -54,8 +55,17 @@ $$;
 revoke all on function public.is_portal_admin() from public;
 grant execute on function public.is_portal_admin() to authenticated;
 
+create or replace view public.community_profiles
+with (security_barrier = true)
+as
+select id, username, avatar_path
+from public.profiles;
+
+revoke all on public.community_profiles from public, anon;
+grant select on public.community_profiles to authenticated;
+
 grant select on public.profiles to authenticated;
-grant update (roblox_username, donation_game_url)
+grant update (roblox_username, donation_game_url, avatar_path)
   on public.profiles to authenticated;
 
 drop policy if exists "Admins can read all profiles" on public.profiles;
@@ -177,6 +187,94 @@ create policy "Admins can review requests"
   using ((select public.is_portal_admin()))
   with check ((select public.is_portal_admin()));
 
+grant delete on public.robux_requests to authenticated;
+drop policy if exists "Admins can delete requests" on public.robux_requests;
+create policy "Admins can delete requests"
+  on public.robux_requests
+  for delete
+  to authenticated
+  using ((select public.is_portal_admin()));
+
+create table if not exists public.community_posts (
+  id uuid primary key default gen_random_uuid(),
+  profile_id uuid not null references public.profiles (id) on delete cascade,
+  content text not null default '' check (char_length(content) <= 2000),
+  image_path text,
+  created_at timestamptz not null default now(),
+  constraint community_posts_content_or_image
+    check (char_length(btrim(content)) > 0 or image_path is not null)
+);
+
+create index if not exists community_posts_created_idx
+  on public.community_posts (created_at desc);
+
+alter table public.community_posts enable row level security;
+revoke all on public.community_posts from anon, authenticated;
+grant select, delete on public.community_posts to authenticated;
+grant insert (profile_id, content, image_path)
+  on public.community_posts to authenticated;
+
+drop policy if exists "Members read community posts" on public.community_posts;
+create policy "Members read community posts"
+  on public.community_posts
+  for select
+  to authenticated
+  using ((select auth.uid()) is not null);
+
+drop policy if exists "Members create their own community posts" on public.community_posts;
+create policy "Members create their own community posts"
+  on public.community_posts
+  for insert
+  to authenticated
+  with check (profile_id = (select auth.uid()));
+
+drop policy if exists "Members and admins delete community posts" on public.community_posts;
+create policy "Members and admins delete community posts"
+  on public.community_posts
+  for delete
+  to authenticated
+  using (
+    profile_id = (select auth.uid())
+    or (select public.is_portal_admin())
+  );
+
+create table if not exists public.community_post_likes (
+  post_id uuid not null references public.community_posts (id) on delete cascade,
+  profile_id uuid not null references public.profiles (id) on delete cascade,
+  created_at timestamptz not null default now(),
+  primary key (post_id, profile_id)
+);
+
+create index if not exists community_post_likes_profile_idx
+  on public.community_post_likes (profile_id);
+
+alter table public.community_post_likes enable row level security;
+revoke all on public.community_post_likes from anon, authenticated;
+grant select, delete on public.community_post_likes to authenticated;
+grant insert (post_id, profile_id)
+  on public.community_post_likes to authenticated;
+
+drop policy if exists "Members read community likes" on public.community_post_likes;
+create policy "Members read community likes"
+  on public.community_post_likes
+  for select
+  to authenticated
+  using ((select auth.uid()) is not null);
+
+drop policy if exists "Members like posts as themselves" on public.community_post_likes;
+create policy "Members like posts as themselves"
+  on public.community_post_likes
+  for insert
+  to authenticated
+  with check (profile_id = (select auth.uid()));
+
+drop policy if exists "Members remove their own likes" on public.community_post_likes;
+create policy "Members remove their own likes"
+  on public.community_post_likes
+  for delete
+  to authenticated
+  using (profile_id = (select auth.uid()));
+
 insert into storage.buckets (
   id,
   name,
@@ -195,6 +293,94 @@ on conflict (id) do update
 set public = false,
     file_size_limit = excluded.file_size_limit,
     allowed_mime_types = excluded.allowed_mime_types;
+
+insert into storage.buckets (
+  id,
+  name,
+  public,
+  file_size_limit,
+  allowed_mime_types
+)
+values (
+  'community-media',
+  'community-media',
+  false,
+  5242880,
+  array['image/jpeg', 'image/png', 'image/webp']
+)
+on conflict (id) do update
+set public = false,
+    file_size_limit = excluded.file_size_limit,
+    allowed_mime_types = excluded.allowed_mime_types;
+
+drop policy if exists "Members read referenced community media" on storage.objects;
+drop policy if exists "Members read community media" on storage.objects;
+create policy "Members read community media"
+  on storage.objects
+  for select
+  to authenticated
+  using (
+    bucket_id = 'community-media'
+    and (select auth.uid()) is not null
+    and (
+      (storage.foldername(name))[1] = (select auth.uid())::text
+      or
+      exists (
+        select 1
+        from public.community_posts
+        where image_path = storage.objects.name
+      )
+      or exists (
+        select 1
+        from public.community_profiles
+        where avatar_path = storage.objects.name
+      )
+    )
+  );
+
+drop policy if exists "Members upload their own community media" on storage.objects;
+create policy "Members upload their own community media"
+  on storage.objects
+  for insert
+  to authenticated
+  with check (
+    bucket_id = 'community-media'
+    and (storage.foldername(name))[1] = (select auth.uid())::text
+  );
+
+drop policy if exists "Members update their own community media" on storage.objects;
+create policy "Members update their own community media"
+  on storage.objects
+  for update
+  to authenticated
+  using (
+    bucket_id = 'community-media'
+    and (storage.foldername(name))[1] = (select auth.uid())::text
+  )
+  with check (
+    bucket_id = 'community-media'
+    and (storage.foldername(name))[1] = (select auth.uid())::text
+  );
+
+drop policy if exists "Members delete their own community media" on storage.objects;
+create policy "Members delete their own community media"
+  on storage.objects
+  for delete
+  to authenticated
+  using (
+    bucket_id = 'community-media'
+    and (storage.foldername(name))[1] = (select auth.uid())::text
+  );
+
+drop policy if exists "Admins delete community media" on storage.objects;
+create policy "Admins delete community media"
+  on storage.objects
+  for delete
+  to authenticated
+  using (
+    bucket_id = 'community-media'
+    and (select public.is_portal_admin())
+  );
 
 drop policy if exists "Members upload their own event proof" on storage.objects;
 create policy "Members upload their own event proof"
@@ -245,6 +431,15 @@ create policy "Members read their delivery proofs"
   );
 
 drop policy if exists "Members delete their own event proofs" on storage.objects;
+drop policy if exists "Admins delete event proofs" on storage.objects;
+create policy "Admins delete event proofs"
+  on storage.objects
+  for delete
+  to authenticated
+  using (
+    bucket_id = 'robux-event-proofs'
+    and (select public.is_portal_admin())
+  );
 
 -- After registering the ADMIN account, promote it from the SQL Editor.
 -- Verify the account first, then replace the name below if needed:

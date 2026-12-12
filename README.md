@@ -14,7 +14,7 @@ Página estática para publicar en GitHub Pages. El inicio de sesión usa Supaba
 
 ### Seguimiento de solicitudes
 
-Para que los miembros vean si sus solicitudes estan pendientes, aprobadas o rechazadas, ejecuta el archivo completo `setup/community_portal.sql` en SQL Editor de Supabase despues de publicar los cambios. No necesitas volver a ejecutar `setup/supabase.sql`: ese archivo crea los perfiles iniciales, mientras que `community_portal.sql` crea las solicitudes y su politica de lectura personal. Cada miembro solo puede leer sus propias solicitudes; las de otros miembros siguen siendo privadas.
+Para habilitar el historial, los comprobantes de entrega y la nueva comunidad, ejecuta el archivo completo `setup/community_portal.sql` en SQL Editor de Supabase despues de publicar los cambios. No necesitas volver a ejecutar `setup/supabase.sql`: ese archivo crea los perfiles iniciales. La comunidad es privada para usuarios con sesion iniciada; incluye publicaciones con fotos, Me gusta y foto de perfil. Cada miembro puede borrar sus publicaciones y el administrador puede moderar publicaciones y solicitudes.
 
 ### Cuenta de administrador
 

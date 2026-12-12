@@ -1,16 +1,9 @@
 import { createClient } from 'https://esm.sh/@supabase/supabase-js@2';
+import { createEvidenceId, maxEvidenceSize, prepareEvidence } from './media.js';
 
 const config = window.APP_CONFIG;
 const evidenceBucket = 'robux-event-proofs';
-const maxEvidenceSize = 5 * 1024 * 1024;
-const maxEvidenceSourceSize = 40 * 1024 * 1024;
-const maxEvidenceDimension = 1920;
 const dashboardDescription = document.querySelector('#dashboard-description');
-const allowedEvidenceTypes = new Map([
-  ['image/jpeg', 'jpg'],
-  ['image/png', 'png'],
-  ['image/webp', 'webp']
-]);
 
 const globalMessage = document.querySelector('#global-message');
 const memberLogin = document.querySelector('#member-login');
@@ -69,94 +62,6 @@ function createTextElement(tagName, className, text) {
   if (className) element.className = className;
   element.textContent = text;
   return element;
-}
-
-function loadEvidenceImage(file) {
-  const objectUrl = URL.createObjectURL(file);
-  const image = new Image();
-  return new Promise((resolve, reject) => {
-    image.onload = () => resolve({
-      image,
-      release: () => URL.revokeObjectURL(objectUrl)
-    });
-    image.onerror = () => {
-      URL.revokeObjectURL(objectUrl);
-      reject(new Error('El teléfono no pudo abrir esta imagen. Guarda o comparte la foto como JPG y vuelve a elegirla.'));
-    };
-    image.src = objectUrl;
-  });
-}
-
-function canvasToJpeg(canvas, quality) {
-  return new Promise((resolve, reject) => {
-    canvas.toBlob((blob) => {
-      if (!blob) {
-        reject(new Error('No se pudo preparar la foto. Prueba con otra imagen.'));
-        return;
-      }
-      resolve(blob);
-    }, 'image/jpeg', quality);
-  });
-}
-
-async function prepareEvidence(file) {
-  if (!file || file.size === 0) {
-    throw new Error('El archivo está vacío. Elige otra foto.');
-  }
-  if (file.size > maxEvidenceSourceSize) {
-    throw new Error('La foto original supera 40 MB. Elige una foto más pequeña.');
-  }
-
-  const extension = allowedEvidenceTypes.get((file.type || '').toLowerCase());
-  if (extension && file.size <= maxEvidenceSize) {
-    return { file, extension, contentType: file.type };
-  }
-
-  const { image, release } = await loadEvidenceImage(file);
-  try {
-    if (!image.naturalWidth || !image.naturalHeight) {
-      throw new Error('No se pudo leer la foto. Guarda o comparte la imagen como JPG y vuelve a elegirla.');
-    }
-    const scale = Math.min(
-      1,
-      maxEvidenceDimension / image.naturalWidth,
-      maxEvidenceDimension / image.naturalHeight
-    );
-    const canvas = document.createElement('canvas');
-    const context = canvas.getContext('2d');
-    if (!context || typeof canvas.toBlob !== 'function') {
-      throw new Error('Este navegador no puede optimizar la foto. Prueba con Chrome actualizado.');
-    }
-
-    for (const reduction of [1, 0.85, 0.7, 0.55]) {
-      canvas.width = Math.max(1, Math.round(image.naturalWidth * scale * reduction));
-      canvas.height = Math.max(1, Math.round(image.naturalHeight * scale * reduction));
-      context.fillStyle = '#fff';
-      context.fillRect(0, 0, canvas.width, canvas.height);
-      context.drawImage(image, 0, 0, canvas.width, canvas.height);
-
-      for (const quality of [0.82, 0.72, 0.62]) {
-        const compressedFile = await canvasToJpeg(canvas, quality);
-        if (compressedFile.size <= maxEvidenceSize) {
-          return {
-            file: compressedFile,
-            extension: 'jpg',
-            contentType: 'image/jpeg'
-          };
-        }
-      }
-    }
-    throw new Error('No se pudo reducir la foto a 5 MB. Elige una imagen más pequeña.');
-  } finally {
-    release();
-  }
-}
-
-function createEvidenceId() {
-  if (typeof crypto.randomUUID === 'function') return crypto.randomUUID();
-  return [...crypto.getRandomValues(new Uint8Array(16))]
-    .map((byte) => byte.toString(16).padStart(2, '0'))
-    .join('');
 }
 
 function validateGameUrl(value) {
@@ -412,6 +317,52 @@ async function renderFilteredAdminRequests() {
       card.append(deliveryEvidenceLabel, deliveryNoteLabel, actions);
       actions.append(paidButton);
     }
+
+    if (request.status !== 'pending' && !request.paid_at) {
+      const editSection = document.createElement('details');
+      editSection.className = 'admin-request-edit';
+      editSection.append(createTextElement('summary', '', 'Editar decisión o respuesta'));
+
+      const statusLabelElement = createTextElement('label', 'admin-note-label', 'Estado de la solicitud');
+      const statusSelect = document.createElement('select');
+      statusSelect.className = 'admin-edit-status';
+      for (const [value, label] of [
+        ['pending', 'Pendiente'],
+        ['approved', 'Aprobada'],
+        ['rejected', 'Rechazada']
+      ]) {
+        const option = createTextElement('option', '', label);
+        option.value = value;
+        statusSelect.append(option);
+      }
+      statusSelect.value = request.status;
+      statusLabelElement.append(statusSelect);
+
+      const responseLabel = createTextElement('label', 'admin-note-label', 'Respuesta para el usuario');
+      const responseInput = document.createElement('textarea');
+      responseInput.className = 'admin-note-input admin-edit-note';
+      responseInput.maxLength = 500;
+      responseInput.rows = 2;
+      responseInput.value = request.admin_note || '';
+      responseLabel.append(responseInput);
+
+      const saveEditButton = createTextElement('button', 'button button-outline', 'Guardar cambios');
+      saveEditButton.type = 'button';
+      saveEditButton.dataset.action = 'edit-request';
+      const editActions = document.createElement('div');
+      editActions.className = 'review-actions';
+      editActions.append(saveEditButton);
+      editSection.append(statusLabelElement, responseLabel, editActions);
+      card.append(editSection);
+    }
+
+    const deleteButton = createTextElement('button', 'button button-delete', 'Eliminar solicitud');
+    deleteButton.type = 'button';
+    deleteButton.dataset.action = 'delete-request';
+    const deleteActions = document.createElement('div');
+    deleteActions.className = 'review-actions admin-delete-actions';
+    deleteActions.append(deleteButton);
+    card.append(deleteActions);
     return card;
   }));
   if (renderId !== adminRenderId) return;
@@ -682,6 +633,88 @@ adminRequestsList.addEventListener('click', async (event) => {
       });
       button.textContent = 'Confirmar envío de Robux';
     }
+  }
+});
+
+adminRequestsList.addEventListener('click', async (event) => {
+  const editButton = event.target.closest('button[data-action="edit-request"]');
+  if (editButton) {
+    const card = editButton.closest('[data-request-id]');
+    if (!card) return;
+    const status = card.querySelector('.admin-edit-status').value;
+    const adminNote = card.querySelector('.admin-edit-note').value.trim();
+    editButton.disabled = true;
+    showMessage(adminMessage, '');
+    let saved = false;
+    try {
+      const { data: updatedRequest, error } = await supabase
+        .from('robux_requests')
+        .update({
+          status,
+          admin_note: adminNote || null,
+          reviewed_at: status === 'pending' ? null : new Date().toISOString(),
+          reviewed_by: status === 'pending' ? null : sessionUser.id
+        })
+        .eq('id', card.dataset.requestId)
+        .is('paid_at', null)
+        .select('id')
+        .maybeSingle();
+      if (error) throw error;
+      if (!updatedRequest) {
+        throw new Error('No se pudo editar. Actualiza la bandeja y revisa el estado actual.');
+      }
+      saved = true;
+      await renderAdminRequests();
+      showMessage(adminMessage, 'Solicitud y respuesta actualizadas.', true);
+    } catch (error) {
+      showMessage(
+        adminMessage,
+        saved
+          ? `Los cambios se guardaron, pero no se pudo actualizar la bandeja: ${error.message}`
+          : error.message || 'No se pudo editar la solicitud.'
+      );
+      if (!saved) editButton.disabled = false;
+    }
+    return;
+  }
+
+  const deleteButton = event.target.closest('button[data-action="delete-request"]');
+  if (!deleteButton) return;
+  const card = deleteButton.closest('[data-request-id]');
+  if (!card) return;
+  if (!window.confirm('¿Eliminar esta solicitud y sus capturas? Esta acción no se puede deshacer.')) return;
+
+  const request = adminRequests.find((item) => item.id === card.dataset.requestId);
+  if (!request) {
+    showMessage(adminMessage, 'Actualiza la bandeja antes de eliminar esta solicitud.');
+    return;
+  }
+  deleteButton.disabled = true;
+  showMessage(adminMessage, 'Eliminando solicitud y capturas...');
+  try {
+    const evidencePaths = [...new Set([request.evidence_path, request.delivery_evidence_path].filter(Boolean))];
+    if (evidencePaths.length) {
+      const { error: storageError } = await supabase.storage
+        .from(evidenceBucket)
+        .remove(evidencePaths);
+      if (storageError) throw storageError;
+    }
+
+    const { data: deletedRequest, error } = await supabase
+      .from('robux_requests')
+      .delete()
+      .eq('id', request.id)
+      .select('id')
+      .maybeSingle();
+    if (error) throw error;
+    if (!deletedRequest) {
+      throw new Error('No se pudo eliminar la solicitud. Puede que ya haya sido borrada.');
+    }
+    await renderAdminRequests();
+    showMessage(adminMessage, 'Solicitud y capturas eliminadas.', true);
+  } catch (error) {
+    showMessage(adminMessage, error.message || 'No se pudo eliminar la solicitud.');
+    deleteButton.disabled = false;
   }
 });
 
