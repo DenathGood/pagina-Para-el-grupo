@@ -888,6 +888,12 @@ h1 { margin: 25px 0 18px; font-size: clamp(58px, 6.3vw, 88px); line-height: .96;
 .request-member-link { color: inherit; }
 .request-member-link:hover { color: #287547; text-decoration: underline; text-underline-offset: 3px; }
 .requests-inbox .admin-summary { margin: 0; }
+.repeat-request-overview { margin: 14px 0 0; padding: 12px 14px; border-left: 4px solid #c17828; background: #fff3e3; color: #704317; font-size: 12px; line-height: 1.55; }
+.repeat-request-overview strong { margin-right: 4px; }
+.repeat-request-review { margin-left: 8px; padding: 0; border: 0; background: none; color: #704317; font: inherit; font-weight: 700; text-decoration: underline; text-underline-offset: 3px; cursor: pointer; }
+.request-repeat-warning { display: grid; gap: 4px; margin: 12px 0; padding: 11px 13px; border-left: 4px solid #c17828; background: #fff3e3; color: #704317; font-size: 11px; line-height: 1.5; }
+.request-repeat-warning strong { font-size: 12px; }
+.request-repeat-match { color: #795c38; font-size: 10px; }
 .requests-inbox .admin-stat { border-radius: 11px; background: #f8faf6; }
 .requests-inbox .review-actions .button { min-height: 40px; }
 .requests-inbox .evidence-link { font-size: 12px; }

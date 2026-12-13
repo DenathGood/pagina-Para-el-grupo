@@ -39,10 +39,12 @@
         <div class="admin-stat"><span class="admin-stat-label">Rechazadas</span><strong id="rejected-count">0</strong></div>
         <div class="admin-stat"><span class="admin-stat-label">Enviadas</span><strong id="paid-count">0</strong></div>
       </div>
+      <p class="repeat-request-overview" id="repeat-request-overview" role="status" aria-live="polite" hidden></p>
       <div class="requests-toolbar">
         <label for="request-filter">Estado</label>
         <select id="request-filter">
           <option value="pending" selected>Pendientes</option>
+          <option value="repeat_pending">Pendientes con entrega anterior</option>
           <option value="approved">Aprobadas</option>
           <option value="rejected">Rechazadas</option>
           <option value="paid">Robux enviados</option>

@@ -9,6 +9,7 @@ const logoutButton = document.querySelector('#requests-logout');
 const requestFilter = document.querySelector('#request-filter');
 const requestSearch = document.querySelector('#request-search');
 const requestResultCount = document.querySelector('#request-result-count');
+const repeatRequestOverview = document.querySelector('#repeat-request-overview');
 const requestsMessage = document.querySelector('#requests-message');
 const requestsList = document.querySelector('#requests-list');
 const requestCounts = {
@@ -22,6 +23,8 @@ let supabase;
 let sessionUser;
 let requests = [];
 let profilesById = new Map();
+let paidRequestsByProfileId = new Map();
+let paidRequestsByRobloxUsername = new Map();
 let renderId = 0;
 
 function showMessage(element, text, success = false) {
@@ -57,6 +60,46 @@ function statusLabel(request) {
   return 'Pendiente';
 }
 
+function addToIndex(index, key, request) {
+  const entries = index.get(key) || [];
+  entries.push(request);
+  index.set(key, entries);
+}
+
+function buildPaidRequestIndexes() {
+  paidRequestsByProfileId = new Map();
+  paidRequestsByRobloxUsername = new Map();
+  for (const request of requests) {
+    if (!request.paid_at) continue;
+    addToIndex(paidRequestsByProfileId, request.profile_id, request);
+    const robloxUsername = normalizeSearchText(
+      profilesById.get(request.profile_id)?.roblox_username
+    ).trim();
+    if (robloxUsername) addToIndex(paidRequestsByRobloxUsername, robloxUsername, request);
+  }
+}
+
+function getPriorPaidRequests(request) {
+  const createdAt = Date.parse(request.created_at);
+  const profile = profilesById.get(request.profile_id);
+  const robloxUsername = normalizeSearchText(profile?.roblox_username).trim();
+  const candidates = new Map();
+  for (const previous of paidRequestsByProfileId.get(request.profile_id) || []) {
+    candidates.set(previous.id, previous);
+  }
+  if (robloxUsername) {
+    for (const previous of paidRequestsByRobloxUsername.get(robloxUsername) || []) {
+      candidates.set(previous.id, previous);
+    }
+  }
+  return [...candidates.values()]
+    .filter((previous) => (
+      previous.id !== request.id
+      && Date.parse(previous.paid_at) <= createdAt
+    ))
+    .sort((left, right) => Date.parse(right.paid_at) - Date.parse(left.paid_at));
+}
+
 async function createEvidenceLink(path, label = 'Ver captura') {
   const { data, error } = await supabase.storage
     .from(evidenceBucket)
@@ -89,6 +132,7 @@ async function loadRequests() {
   } else {
     profilesById = new Map();
   }
+  buildPaidRequestIndexes();
 
   requestCounts.pending.textContent = String(requests.filter((request) => request.status === 'pending').length);
   requestCounts.approved.textContent = String(
@@ -96,6 +140,29 @@ async function loadRequests() {
   );
   requestCounts.rejected.textContent = String(requests.filter((request) => request.status === 'rejected').length);
   requestCounts.paid.textContent = String(requests.filter((request) => request.paid_at).length);
+  const pendingWithPriorDelivery = requests.filter((request) => (
+    request.status === 'pending' && getPriorPaidRequests(request).length > 0
+  )).length;
+  repeatRequestOverview.hidden = pendingWithPriorDelivery === 0;
+  repeatRequestOverview.replaceChildren();
+  if (pendingWithPriorDelivery) {
+    const alertText = pendingWithPriorDelivery === 1
+      ? 'Ojo: hay 1 solicitud pendiente de un miembro que ya recibió Robux.'
+      : `Ojo: hay ${pendingWithPriorDelivery} solicitudes pendientes de miembros que ya recibieron Robux.`;
+    repeatRequestOverview.append(
+      createTextElement('strong', '', alertText),
+      document.createTextNode(' Revisa el historial antes de aprobar. ')
+    );
+    const reviewButton = createTextElement('button', 'repeat-request-review', 'Ver alertas');
+    reviewButton.type = 'button';
+    reviewButton.addEventListener('click', () => {
+      requestFilter.value = 'repeat_pending';
+      renderFilteredRequests().catch((error) => {
+        showMessage(requestsMessage, error.message || 'No se pudieron cargar las alertas.');
+      });
+    });
+    repeatRequestOverview.append(reviewButton);
+  }
   await renderFilteredRequests();
 }
 
@@ -104,9 +171,17 @@ async function renderFilteredRequests() {
   const query = normalizeSearchText(requestSearch.value.trim());
   const selectedStatus = requestFilter.value;
   const filteredRequests = requests.filter((request) => {
+    if (selectedStatus === 'repeat_pending') {
+      if (request.status !== 'pending' || !getPriorPaidRequests(request).length) return false;
+    }
     if (selectedStatus === 'paid' && !request.paid_at) return false;
     if (selectedStatus === 'approved' && (request.status !== 'approved' || request.paid_at)) return false;
-    if (selectedStatus !== 'all' && selectedStatus !== 'paid' && request.status !== selectedStatus) return false;
+    if (
+      selectedStatus !== 'all'
+      && selectedStatus !== 'paid'
+      && selectedStatus !== 'repeat_pending'
+      && request.status !== selectedStatus
+    ) return false;
     const profile = profilesById.get(request.profile_id);
     return normalizeSearchText([
       profile?.username,
@@ -142,6 +217,33 @@ async function renderFilteredRequests() {
       createTextElement('span', `status-badge status-${request.paid_at ? 'paid' : request.status}`, statusLabel(request)),
       createTextElement('p', 'request-date', `Enviada: ${formatDate(request.created_at)}`)
     );
+    const priorPaidRequests = getPriorPaidRequests(request);
+    if (priorPaidRequests.length) {
+      const previousTotal = priorPaidRequests.reduce((total, previous) => total + previous.amount, 0);
+      const latestDelivery = priorPaidRequests[0];
+      const matchedByRobloxUsername = priorPaidRequests.some((previous) => (
+        previous.profile_id !== request.profile_id
+        && normalizeSearchText(profilesById.get(previous.profile_id)?.roblox_username).trim()
+          === normalizeSearchText(profile?.roblox_username).trim()
+      ));
+      const warning = document.createElement('aside');
+      warning.className = 'request-repeat-warning';
+      warning.setAttribute('role', 'note');
+      warning.append(
+        createTextElement('strong', '', 'Posible solicitud repetida'),
+        createTextElement(
+          'span',
+          '',
+          `Ya recibió ${previousTotal} Robux en ${priorPaidRequests.length} entrega${priorPaidRequests.length === 1 ? '' : 's'}. Última: ${formatDate(latestDelivery.paid_at)}.`
+        ),
+        createTextElement(
+          'span',
+          'request-repeat-match',
+          matchedByRobloxUsername ? 'Coincide el usuario de Roblox.' : 'Es la misma cuenta de miembro.'
+        )
+      );
+      card.append(warning);
+    }
     if (profile) {
       card.append(
         createTextElement('p', 'request-note', `Roblox: ${profile.roblox_username || 'Sin completar'}`),
