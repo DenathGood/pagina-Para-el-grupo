@@ -1265,3 +1265,122 @@ img { max-width: 100%; }
     transition-duration: .01ms !important;
   }
 }
+
+.auth-brand-row { display: flex; align-items: center; justify-content: space-between; gap: 10px; margin-bottom: 20px; }
+.auth-brand-row .auth-brand { min-width: 0; margin: 0; }
+.theme-toggle {
+  display: inline-flex;
+  flex: 0 0 auto;
+  min-height: 38px;
+  align-items: center;
+  justify-content: center;
+  gap: 7px;
+  padding: 0 11px;
+  border: 1px solid #d5dfd3;
+  border-radius: 999px;
+  background: #fffdf8;
+  color: var(--pine);
+  font: 600 11px var(--display);
+  white-space: nowrap;
+  cursor: pointer;
+  transition: background-color .18s ease, transform .18s ease;
+}
+.theme-toggle:hover { transform: translateY(-1px); background: #f0f4eb; }
+.theme-toggle:focus-visible { outline: 3px solid var(--cranberry); outline-offset: 3px; }
+.theme-toggle-icon { font-size: 15px; line-height: 1; }
+.pending-count-badge {
+  display: inline-grid;
+  min-width: 25px;
+  height: 25px;
+  margin: 0 4px;
+  padding: 0 6px;
+  place-items: center;
+  border-radius: 999px;
+  background: var(--gold);
+  color: var(--pine-dark);
+  font: 700 11px var(--mono);
+}
+.admin-pending-summary { margin: 12px 0; color: var(--muted); font-size: 12px; line-height: 1.5; }
+.request-update-notice {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  margin: 14px 0 0;
+  padding: 12px 14px;
+  border-left: 4px solid var(--gold);
+  border-radius: 0 12px 12px 0;
+  background: #fbf3df;
+  color: #654b20;
+  font-size: 12px;
+  line-height: 1.5;
+}
+.request-update-notice[hidden] { display: none; }
+.request-update-notice .button { flex: 0 0 auto; min-height: 38px; padding: 0 12px; }
+
+:root[data-site-theme="classic"] {
+  --paper: #f2f5f0;
+  --ink: #1d3025;
+  --muted: #68756b;
+  --lime: #d7ed75;
+  --orange: #287547;
+  --line: #d9e3da;
+  --pine: #287547;
+  --pine-dark: #1e6039;
+  --cranberry: #287547;
+  --gold: #a6c181;
+  --snow: #fff;
+}
+:root[data-site-theme="classic"] body,
+:root[data-site-theme="classic"] .dashboard-page,
+:root[data-site-theme="classic"] .community-page {
+  background-color: var(--paper);
+  background-image:
+    radial-gradient(ellipse at 2% 2%, #e5efe5 0, transparent 30%),
+    radial-gradient(ellipse at 98% 14%, #e9eee7 0, transparent 25%);
+}
+:root[data-site-theme="classic"] .auth-page {
+  background-image:
+    radial-gradient(circle at 12% 12%, #dceade 0, transparent 28%),
+    radial-gradient(circle at 90% 82%, #e9eee7 0, transparent 27%),
+    linear-gradient(145deg, #f8faf6, #edf2e8);
+}
+:root[data-site-theme="classic"] .topbar,
+:root[data-site-theme="classic"] .dashboard-header,
+:root[data-site-theme="classic"] .dashboard-page .dashboard-header {
+  background: #fff;
+}
+:root[data-site-theme="classic"] .community-page .dashboard-header { background: #ffffffed; }
+:root[data-site-theme="classic"] .button-lime,
+:root[data-site-theme="classic"] .dashboard-page .button-lime {
+  background: var(--pine);
+}
+:root[data-site-theme="classic"] .button-lime:hover,
+:root[data-site-theme="classic"] .dashboard-page .button-lime:hover { background: var(--pine-dark); }
+:root[data-site-theme="classic"] .auth-card::before,
+:root[data-site-theme="classic"] .page-heading::after,
+:root[data-site-theme="classic"] .community-page-heading::after,
+:root[data-site-theme="classic"] .member-profile-card::after {
+  background: var(--pine);
+  color: #fff;
+  content: "✦";
+}
+:root[data-site-theme="classic"] .repeat-request-overview,
+:root[data-site-theme="classic"] .request-repeat-warning,
+:root[data-site-theme="classic"] .request-update-notice {
+  border-left-color: var(--pine);
+  background: #edf4e9;
+  color: #265a3a;
+}
+:root[data-site-theme="classic"] .community-hero::before { background: var(--pine); content: "✦"; }
+
+@media (max-width: 620px) {
+  .theme-toggle { min-height: 42px; padding: 0 10px; }
+  .auth-brand-row { gap: 6px; }
+  .request-update-notice { align-items: stretch; flex-direction: column; }
+  .request-update-notice .button { width: 100%; justify-content: center; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .theme-toggle { transition: none; }
+}

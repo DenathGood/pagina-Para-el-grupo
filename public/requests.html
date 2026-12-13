@@ -10,6 +10,7 @@
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=DM+Mono:wght@400;500&family=Space+Grotesk:wght@400;500;600;700&display=swap" rel="stylesheet">
   <link rel="stylesheet" href="./styles.css">
+  <script src="./theme.js" defer></script>
   <script src="./config.js"></script>
   <script type="module" src="./requests.js"></script>
 </head>
@@ -22,6 +23,10 @@
     <nav class="community-nav" aria-label="Navegación">
       <a class="button button-outline" href="./dashboard.html">Mi panel</a>
       <a class="button button-outline" href="./community.html">Comunidad</a>
+      <button class="theme-toggle" type="button" aria-pressed="true" aria-label="Cambiar al tema clásico">
+        <span class="theme-toggle-icon" aria-hidden="true">🎄</span>
+        <span class="theme-toggle-label">Navidad</span>
+      </button>
       <span id="requests-admin-login" class="member-login"></span>
       <button class="button button-outline" id="requests-logout" type="button">Salir</button>
     </nav>
@@ -35,12 +40,16 @@
     <p class="global-message" id="requests-global-message" role="status" aria-live="polite" hidden></p>
     <section class="panel requests-inbox" aria-label="Bandeja de solicitudes">
       <div class="admin-summary" aria-label="Resumen">
-        <div class="admin-stat"><span class="admin-stat-label">Pendientes</span><strong id="pending-count">0</strong></div>
+        <div class="admin-stat"><span class="admin-stat-label">Pendientes</span><strong id="pending-count" aria-live="polite">0</strong></div>
         <div class="admin-stat"><span class="admin-stat-label">Aprobadas</span><strong id="approved-count">0</strong></div>
         <div class="admin-stat"><span class="admin-stat-label">Rechazadas</span><strong id="rejected-count">0</strong></div>
         <div class="admin-stat"><span class="admin-stat-label">Enviadas</span><strong id="paid-count">0</strong></div>
       </div>
       <p class="repeat-request-overview" id="repeat-request-overview" role="status" aria-live="polite" hidden></p>
+      <div class="request-update-notice" id="request-update-notice" role="status" aria-live="polite" hidden>
+        <span id="request-update-text"></span>
+        <button class="button button-outline" id="refresh-changed-requests" type="button">Actualizar bandeja</button>
+      </div>
       <div class="requests-toolbar">
         <label for="request-filter">Estado</label>
         <select id="request-filter">

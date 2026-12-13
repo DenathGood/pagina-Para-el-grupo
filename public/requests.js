@@ -10,8 +10,12 @@ const requestFilter = document.querySelector('#request-filter');
 const requestSearch = document.querySelector('#request-search');
 const requestResultCount = document.querySelector('#request-result-count');
 const repeatRequestOverview = document.querySelector('#repeat-request-overview');
+const requestUpdateNotice = document.querySelector('#request-update-notice');
+const requestUpdateText = document.querySelector('#request-update-text');
 const requestsMessage = document.querySelector('#requests-message');
 const requestsList = document.querySelector('#requests-list');
+const refreshRequestsButton = document.querySelector('#refresh-requests');
+const refreshChangedRequestsButton = document.querySelector('#refresh-changed-requests');
 const requestCounts = {
   pending: document.querySelector('#pending-count'),
   approved: document.querySelector('#approved-count'),
@@ -25,6 +29,8 @@ let requests = [];
 let profilesById = new Map();
 let paidRequestsByProfileId = new Map();
 let paidRequestsByRobloxUsername = new Map();
+let lastPendingRequestCount = null;
+let lastLatestPendingRequest = null;
 let renderId = 0;
 
 function showMessage(element, text, success = false) {
@@ -134,7 +140,10 @@ async function loadRequests() {
   }
   buildPaidRequestIndexes();
 
-  requestCounts.pending.textContent = String(requests.filter((request) => request.status === 'pending').length);
+  lastPendingRequestCount = requests.filter((request) => request.status === 'pending').length;
+  lastLatestPendingRequest = requests.find((request) => request.status === 'pending') || null;
+  requestCounts.pending.textContent = String(lastPendingRequestCount);
+  requestUpdateNotice.hidden = true;
   requestCounts.approved.textContent = String(
     requests.filter((request) => request.status === 'approved' && !request.paid_at).length
   );
@@ -164,6 +173,78 @@ async function loadRequests() {
     repeatRequestOverview.append(reviewButton);
   }
   await renderFilteredRequests();
+}
+
+async function checkPendingRequestChanges() {
+  const { count, error } = await supabase
+    .from('robux_requests')
+    .select('id', { count: 'exact', head: true })
+    .eq('status', 'pending');
+  if (error) throw error;
+
+  const { data: latestPendingRequest, error: latestError } = await supabase
+    .from('robux_requests')
+    .select('id, created_at')
+    .eq('status', 'pending')
+    .order('created_at', { ascending: false })
+    .limit(1)
+    .maybeSingle();
+  if (latestError) throw latestError;
+
+  const currentCount = count ?? 0;
+  const latestChanged = latestPendingRequest?.id !== lastLatestPendingRequest?.id;
+  if (currentCount === lastPendingRequestCount && !latestChanged) return;
+  const hasNewerPendingRequest = Boolean(
+    latestPendingRequest
+    && (!lastLatestPendingRequest
+      || Date.parse(latestPendingRequest.created_at) > Date.parse(lastLatestPendingRequest.created_at))
+  );
+  lastPendingRequestCount = currentCount;
+  lastLatestPendingRequest = latestPendingRequest;
+  requestCounts.pending.textContent = String(currentCount);
+  requestUpdateText.textContent = hasNewerPendingRequest
+    ? 'Llegó una solicitud pendiente nueva. Actualiza la bandeja para revisarla.'
+    : `La bandeja cambió: hay ${currentCount} solicitudes pendientes. Actualiza para ver los cambios.`;
+  requestUpdateNotice.hidden = false;
+}
+
+async function refreshRequestList(button) {
+  const hasDraftText = [...requestsList.querySelectorAll('textarea')].some((input) => (
+    input.value !== (input.dataset.originalValue || '')
+  ));
+  const hasPendingFile = [...requestsList.querySelectorAll('input[type="file"]')].some((input) => (
+    input.files.length > 0
+  ));
+  const hasDraftStatus = [...requestsList.querySelectorAll('select')].some((select) => (
+    select.value !== select.dataset.originalValue
+  ));
+  if (hasDraftText || hasPendingFile || hasDraftStatus) {
+    showMessage(requestsMessage, 'Guarda o limpia los cambios en las solicitudes antes de actualizar la bandeja para no perderlos.');
+    return;
+  }
+
+  button.disabled = true;
+  try {
+    await loadRequests();
+    showMessage(requestsMessage, 'Bandeja actualizada.', true);
+  } catch (error) {
+    showMessage(requestsMessage, error.message || 'No se pudo actualizar la bandeja.');
+  } finally {
+    button.disabled = false;
+  }
+}
+
+function startPendingRequestPolling() {
+  const checkChanges = () => {
+    if (document.visibilityState !== 'visible') return;
+    checkPendingRequestChanges().catch((error) => {
+      showMessage(requestsMessage, error.message || 'No se pudo revisar si llegaron solicitudes nuevas.');
+    });
+  };
+  window.setInterval(checkChanges, 30_000);
+  document.addEventListener('visibilitychange', () => {
+    if (document.visibilityState === 'visible') checkChanges();
+  });
 }
 
 async function renderFilteredRequests() {
@@ -275,6 +356,7 @@ async function renderFilteredRequests() {
       const noteLabel = createTextElement('label', 'admin-note-label', 'Respuesta (opcional)');
       const noteInput = document.createElement('textarea');
       noteInput.className = 'admin-note-input';
+      noteInput.dataset.originalValue = '';
       noteInput.maxLength = 500;
       noteInput.rows = 2;
       noteLabel.append(noteInput);
@@ -302,6 +384,7 @@ async function renderFilteredRequests() {
       const noteLabel = createTextElement('label', 'admin-note-label', 'Mensaje para el usuario (opcional)');
       const noteInput = document.createElement('textarea');
       noteInput.className = 'admin-note-input delivery-note-input';
+      noteInput.dataset.originalValue = '';
       noteInput.maxLength = 500;
       noteInput.rows = 2;
       noteLabel.append(noteInput);
@@ -328,6 +411,7 @@ async function renderFilteredRequests() {
         statusSelect.append(option);
       }
       statusSelect.value = request.status;
+      statusSelect.dataset.originalValue = request.status;
       statusLabel.append(statusSelect);
       const responseLabel = createTextElement('label', 'admin-note-label', 'Respuesta');
       const responseInput = document.createElement('textarea');
@@ -335,6 +419,7 @@ async function renderFilteredRequests() {
       responseInput.maxLength = 500;
       responseInput.rows = 2;
       responseInput.value = request.admin_note || '';
+      responseInput.dataset.originalValue = request.admin_note || '';
       responseLabel.append(responseInput);
       const saveButton = createTextElement('button', 'button button-outline', 'Guardar');
       saveButton.type = 'button';
@@ -517,17 +602,8 @@ requestFilter.addEventListener('change', () => {
     showMessage(requestsMessage, error.message || 'No se pudo filtrar la bandeja.');
   });
 });
-document.querySelector('#refresh-requests').addEventListener('click', async (event) => {
-  const button = event.currentTarget;
-  button.disabled = true;
-  try {
-    await loadRequests();
-  } catch (error) {
-    showMessage(requestsMessage, error.message || 'No se pudo actualizar la bandeja.');
-  } finally {
-    button.disabled = false;
-  }
-});
+refreshRequestsButton.addEventListener('click', (event) => refreshRequestList(event.currentTarget));
+refreshChangedRequestsButton.addEventListener('click', (event) => refreshRequestList(event.currentTarget));
 
 logoutButton.addEventListener('click', async () => {
   logoutButton.disabled = true;
@@ -565,6 +641,7 @@ async function initializeRequests() {
   }
   loginName.textContent = profile.username;
   await loadRequests();
+  startPendingRequestPolling();
 }
 
 initializeRequests().catch((error) => {

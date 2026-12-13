@@ -10,6 +10,7 @@
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=DM+Mono:wght@400;500&family=Space+Grotesk:wght@400;500;600;700&display=swap" rel="stylesheet">
   <link rel="stylesheet" href="./styles.css">
+  <script src="./theme.js" defer></script>
   <script src="./config.js"></script>
   <script type="module" src="./member.js"></script>
 </head>
@@ -22,6 +23,10 @@
     <nav class="community-nav" aria-label="Navegación">
       <a class="button button-outline" href="./community.html">Comunidad</a>
       <a class="button button-outline" href="./dashboard.html">Mi cuenta</a>
+      <button class="theme-toggle" type="button" aria-pressed="true" aria-label="Cambiar al tema clásico">
+        <span class="theme-toggle-icon" aria-hidden="true">🎄</span>
+        <span class="theme-toggle-label">Navidad</span>
+      </button>
       <span id="member-profile-login" class="member-login"></span>
       <button class="button button-outline" id="member-profile-logout" type="button">Salir</button>
     </nav>

@@ -10,6 +10,7 @@
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=DM+Mono:wght@400;500&family=Space+Grotesk:wght@400;500;600;700&display=swap" rel="stylesheet">
   <link rel="stylesheet" href="./styles.css">
+  <script src="./theme.js" defer></script>
   <script src="./config.js"></script>
   <script type="module" src="./dashboard.js"></script>
 </head>
@@ -24,6 +25,10 @@
       <a class="button button-outline" href="./profile.html">Mi perfil</a>
       <a class="button button-outline admin-requests-link" href="./requests.html" hidden>Solicitudes</a>
       <a class="button button-outline admin-members-link" href="#admin-members-panel" hidden>Miembros</a>
+      <button class="theme-toggle" type="button" aria-pressed="true" aria-label="Cambiar al tema clásico">
+        <span class="theme-toggle-icon" aria-hidden="true">🎄</span>
+        <span class="theme-toggle-label">Navidad</span>
+      </button>
       <span id="member-login" class="member-login"></span>
       <button class="button button-outline" id="logout-button" type="button">Salir</button>
     </div>
@@ -113,8 +118,9 @@
         </div>
       </div>
       <p>Gestiona solicitudes y consulta los perfiles de los miembros.</p>
+      <p class="admin-pending-summary" id="admin-pending-summary" role="status" aria-live="polite">Comprobando solicitudes pendientes...</p>
       <div class="admin-home-actions">
-        <a class="button button-dark" href="./requests.html">Abrir solicitudes <span aria-hidden="true">→</span></a>
+        <a class="button button-dark" href="./requests.html">Abrir solicitudes <span id="admin-pending-count" class="pending-count-badge" aria-label="Cargando solicitudes pendientes">—</span><span aria-hidden="true">→</span></a>
         <a class="button button-outline" href="#admin-members-panel">Ver miembros</a>
       </div>
     </section>

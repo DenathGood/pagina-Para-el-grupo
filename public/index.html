@@ -10,15 +10,22 @@
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=DM+Mono:wght@400;500&family=Space+Grotesk:wght@400;500;600;700&display=swap" rel="stylesheet">
   <link rel="stylesheet" href="./styles.css">
+  <script src="./theme.js" defer></script>
   <script src="./config.js"></script>
   <script type="module" src="./app.js"></script>
 </head>
 <body class="auth-page">
   <main class="auth-shell">
-    <a class="brand auth-brand" href="./index.html" aria-label="Robux Reunidos, inicio">
-      <img class="brand-mark" src="./logo.svg" alt="" width="38" height="38" decoding="async">
-      <span>ROBux<span class="brand-light">/</span>REUNIDOS</span>
-    </a>
+    <div class="auth-brand-row">
+      <a class="brand auth-brand" href="./index.html" aria-label="Robux Reunidos, inicio">
+        <img class="brand-mark" src="./logo.svg" alt="" width="38" height="38" decoding="async">
+        <span>ROBux<span class="brand-light">/</span>REUNIDOS</span>
+      </a>
+      <button class="theme-toggle" type="button" aria-pressed="true" aria-label="Cambiar al tema clásico">
+        <span class="theme-toggle-icon" aria-hidden="true">🎄</span>
+        <span class="theme-toggle-label">Navidad</span>
+      </button>
+    </div>
     <section class="auth-card" aria-labelledby="auth-title">
       <p class="eyebrow">COMUNIDAD ROBLOX</p>
       <h1 id="auth-title">Entra a tu cuenta</h1>

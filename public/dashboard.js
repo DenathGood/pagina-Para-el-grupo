@@ -33,6 +33,8 @@ const adminHomePanel = document.querySelector('#admin-home-panel');
 const adminMembersPanel = document.querySelector('#admin-members-panel');
 const adminRequestsLink = document.querySelector('.admin-requests-link');
 const adminMembersLink = document.querySelector('.admin-members-link');
+const adminPendingCount = document.querySelector('#admin-pending-count');
+const adminPendingSummary = document.querySelector('#admin-pending-summary');
 const adminMessage = document.querySelector('#admin-message');
 const adminRequestsList = document.querySelector('#admin-requests-list');
 const adminRequestSearch = document.querySelector('#admin-request-search');
@@ -60,6 +62,8 @@ let adminRenderId = 0;
 let adminMembersRenderId = 0;
 let memberRequestRenderId = 0;
 let evidencePreviewUrl;
+let lastAdminLatestPendingRequest = null;
+let hasLoadedAdminPendingCount = false;
 
 sendRequestButton.disabled = true;
 
@@ -539,6 +543,62 @@ async function loadProfile() {
   updateRequestReadiness();
 }
 
+async function updateAdminPendingCount() {
+  const { count, error } = await supabase
+    .from('robux_requests')
+    .select('id', { count: 'exact', head: true })
+    .eq('status', 'pending');
+  if (error) throw error;
+
+  const { data: latestPendingRequest, error: latestError } = await supabase
+    .from('robux_requests')
+    .select('id, created_at')
+    .eq('status', 'pending')
+    .order('created_at', { ascending: false })
+    .limit(1)
+    .maybeSingle();
+  if (latestError) throw latestError;
+
+  const pendingCount = count ?? 0;
+  const hasNewerRequest = Boolean(
+    hasLoadedAdminPendingCount
+    && latestPendingRequest
+    && (!lastAdminLatestPendingRequest
+      || Date.parse(latestPendingRequest.created_at) > Date.parse(lastAdminLatestPendingRequest.created_at))
+  );
+  const pendingListChanged = Boolean(
+    hasLoadedAdminPendingCount
+    && latestPendingRequest?.id !== lastAdminLatestPendingRequest?.id
+  );
+  adminPendingCount.textContent = String(pendingCount);
+  adminPendingCount.setAttribute(
+    'aria-label',
+    `${pendingCount} solicitud${pendingCount === 1 ? '' : 'es'} pendiente${pendingCount === 1 ? '' : 's'}`
+  );
+  lastAdminLatestPendingRequest = latestPendingRequest;
+  adminPendingSummary.textContent = hasNewerRequest
+    ? `Llegó una solicitud nueva. Hay ${pendingCount} pendientes; abre Solicitudes para revisarla.`
+    : pendingListChanged
+      ? `La bandeja cambió. Hay ${pendingCount} solicitudes pendientes; abre Solicitudes para ver el estado actual.`
+      : pendingCount === 1
+        ? 'Hay 1 solicitud pendiente. El contador se actualiza automáticamente.'
+        : `Hay ${pendingCount} solicitudes pendientes. El contador se actualiza automáticamente.`;
+  hasLoadedAdminPendingCount = true;
+}
+
+function startAdminPendingCountRefresh() {
+  const refreshCount = () => {
+    if (document.visibilityState !== 'visible') return;
+    updateAdminPendingCount().catch((error) => {
+      adminPendingSummary.textContent = `No se pudo actualizar el contador: ${error.message}`;
+    });
+  };
+  window.setInterval(refreshCount, 30_000);
+  document.addEventListener('visibilitychange', () => {
+    if (document.visibilityState === 'visible') refreshCount();
+  });
+}
+
 evidenceFileInput.addEventListener('change', () => {
   if (evidencePreviewUrl) URL.revokeObjectURL(evidencePreviewUrl);
   evidencePreviewUrl = undefined;
@@ -926,6 +986,12 @@ async function initializeDashboard() {
 
   await loadProfile();
   if (memberProfile.is_admin) {
+    try {
+      await updateAdminPendingCount();
+    } catch (error) {
+      adminPendingSummary.textContent = `No se pudo cargar el contador: ${error.message}`;
+    }
+    startAdminPendingCountRefresh();
     try {
       await renderAdminMembers();
     } catch (error) {
